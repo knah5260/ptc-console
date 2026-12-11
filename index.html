@@ -174,7 +174,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.6';
+const VERSION = '1.5.7';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -855,8 +855,12 @@ function renderStats() {
       (b.pendN ? ' <span class="badge b-pending">待定價 ' + b.pendN + ' 筆</span>' : '') + '</span>' +
       '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
       || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
-    '<div class="acts">' +
-    (totUnpaidN ? '<button class="small pri" data-sact="settle">結帳全部未結帳（' + totUnpaidN + ' 筆）</button>' : '') +
+    '<label>依人結帳：搜尋名字，一次填付款方式</label>' +
+    '<input class="inp" id="settleQ" list="peopleList" placeholder="輸入或選擇名字，例如 學霸">' +
+    '<datalist id="peopleList">' + people.map(([n]) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+    '<div class="mut" id="settleInfo" style="margin-top:6px"></div>' +
+    '<div class="acts"><button class="small pri" id="btnSettlePerson">結帳此人全部未結帳</button>' +
+    (totUnpaidN ? '<button class="small" data-sact="settle">結帳全部未結帳（' + totUnpaidN + ' 筆）</button>' : '') +
     (rows.some(r => stateOf(r) === '待定價') ? '<button class="small pri" data-sact="price">補全部待定價</button>' : '') +
     '</div>' +
     '<div class="mut" style="margin-top:8px">自己的未結帳和待定價，也可以在「我的」頁處理。</div></div>' +
@@ -867,6 +871,21 @@ function renderStats() {
     (people.filter(([, b]) => b.soldN).sort((a, b) => b[1].soldAmt - a[1].soldAmt)
       .map(([name, b]) => '<div class="stat"><span>' + esc(name) + '</span><span>' + b.soldN + ' 筆 · ' + money(b.soldAmt) + '</span></div>').join('')
       || '<div class="mut">尚無售出紀錄</div>') + '</div>';
+  const settleRows = () => {
+    const q = $('settleQ').value.trim();
+    return q ? rows.filter(r => stateOf(r) === '未結帳' && r.buyer.includes(q)) : [];
+  };
+  $('settleQ').oninput = () => {
+    const rs = settleRows();
+    $('settleInfo').textContent = $('settleQ').value.trim()
+      ? (rs.length ? '找到 ' + rs.length + ' 筆未結帳，共 ' + money(rs.reduce((a, r) => a + num(r.price), 0)) : '這個人沒有未結帳紀錄')
+      : '';
+  };
+  $('btnSettlePerson').onclick = () => {
+    const rs = settleRows();
+    if (!rs.length) { toast('先搜尋一個有未結帳紀錄的人'); return; }
+    openEdit(rs);
+  };
   $('viewStats').querySelectorAll('[data-sact]').forEach(b => b.onclick = () =>
     openEdit(rows.filter(r => stateOf(r) === (b.dataset.sact === 'settle' ? '未結帳' : '待定價'))));
 }
