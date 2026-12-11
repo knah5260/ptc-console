@@ -120,6 +120,7 @@ body[data-theme="light"] #selbar{color:#fff}
     <div class="sp"></div>
     <select id="sheetSel" class="inp" style="display:none;height:42px"></select>
     <button id="btnSheets" class="small" style="display:none">試算表設定</button>
+    <button id="btnLogout" class="small" style="display:none">登出</button>
     <button id="btnTheme" class="small">主題</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
     <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
@@ -172,7 +173,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.0';
+const VERSION = '1.5.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -278,7 +279,7 @@ async function onSignedIn() {
   }
   $('who').textContent = myName() + '（' + me.email + '）';
   $('btnAuth').textContent = '切換帳號';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = ''; $('btnLogout').style.display = '';
   if (!sheets.length) { $('setup').style.display = ''; return; }
   renderSheetSel();
   loadAll();
@@ -328,6 +329,18 @@ $('btnSheets').onclick = () => {
     saveSheets(); renderSheetSel(); closeModal(); loadAll();
     toast('已新增試算表「' + name + '」');
   };
+};
+$('btnLogout').onclick = () => {
+  if (window.google && google.accounts) {
+    google.accounts.id.disableAutoSelect();
+    if (me && me.email) google.accounts.oauth2.revoke(me.email, () => {});
+  }
+  token = null; me = null; rows = []; sel.clear();
+  localStorage.removeItem('ptcToken'); localStorage.removeItem('ptcTokenExp');
+  ['btnName','btnRefresh','btnAuto','btnSheets','btnLogout','sheetSel'].forEach(id => $(id).style.display = 'none');
+  $('app').style.display = 'none';
+  $('auth').style.display = '';
+  toast('已登出');
 };
 $('btnRefresh').onclick = () => loadAll();
 let autoOn = localStorage.getItem('ptcAuto') !== '0', autoBusy = false, lastHash = '';
@@ -921,7 +934,7 @@ if (DEMO) {
   me = {email: 'demo@example.com', name: '銘叡'};
   $('who').textContent = '示範模式（假資料，不會寫入試算表）';
   $('btnAuth').style.display = 'none';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = ''; $('btnLogout').style.display = '';
   loadAll();
 } else initAuth();
 $('ver').textContent = 'v' + VERSION;
