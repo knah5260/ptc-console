@@ -11,7 +11,7 @@
 body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#00b3dd!important;border-color:#00b3dd!important;color:#03222b!important;font-weight:700}
 body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#0075de!important;border-color:#0075de!important;color:#fff!important;font-weight:700}
 header h1, header .sub{text-align:left}
-.settle-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:10px}
+.settle-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;margin-top:14px}.settle-side{display:flex;flex-direction:column;gap:10px}.settle-side .big{font-size:30px;line-height:1.15}
 @media(max-width:700px){.settle-grid{grid-template-columns:1fr}}
 .paywrap{position:relative}
 .paymenu{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:60;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:6px;backdrop-filter:blur(18px);box-shadow:0 18px 44px rgba(0,0,0,.35);transform-origin:top center;animation:paypop .22s cubic-bezier(.2,1.4,.4,1)}
@@ -185,7 +185,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.7.1';
+const VERSION = '1.7.2';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -892,8 +892,7 @@ function renderStats() {
       '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
       || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
     '<label>依人結帳：搜尋名字</label>' +
-    '<label class="search" style="margin-top:6px"><span>⌕</span><input id="settleQ" list="peopleList" placeholder="搜尋名字，例如 學霸" value="' + esc(settleQuery) + '"></label>' +
-    '<datalist id="peopleList">' + people.map(([n]) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
+    '<div class="paywrap"><label class="search" style="margin-top:6px"><span>⌕</span><input id="settleQ" placeholder="點選或搜尋名字，例如 學霸" value="' + esc(settleQuery) + '"></label></div>' +
     '<div id="settlePanel"></div>' +
     (rows.some(r => stateOf(r) === '待定價') ? '<div class="acts"><button class="small" data-sact="price">補全部待定價</button></div>' : '') +
     '<div class="mut" style="margin-top:8px">自己的未結帳和待定價，也可以在「我的」頁處理。</div></div>' +
@@ -916,7 +915,7 @@ function renderStats() {
         '<b>' + esc(r.item) + '</b>' + (r.note ? ' ＋' + esc(r.note) : '') +
         ' <span class="mut">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) + '</span></span>' +
         '<span>' + money(num(r.price)) + '</span></label>').join('') +
-      '</div><div><div class="mut">勾選總額</div><div class="big" id="settleTotal"></div>' +
+       '</div><div class="settle-side"><div><div class="mut">勾選總額</div><div class="big" id="settleTotal"></div></div>' +
        '<label>付款方式</label><div class="paywrap"><label class="search" style="margin:0"><span>⌕</span><input id="settlePay" placeholder="點選付款方式"></label></div>' +
       '<div class="acts"><button class="small" id="btnSettleAll">全部勾選</button>' +
       '<button class="small pri" id="btnSettleGo">結帳勾選的</button></div></div></div>';
@@ -940,7 +939,30 @@ function renderStats() {
       } catch (e) {}
     };
   };
-  $('settleQ').oninput = () => { settleQuery = $('settleQ').value.trim(); renderSettlePanel(); };
+  const nameWrap = $('settleQ').closest('.paywrap');
+  const openNameMenu = () => {
+    const old = nameWrap.querySelector('.paymenu'); if (old) old.remove();
+    const q = $('settleQ').value.trim();
+    const list = people.filter(([n, b]) => b.unpaidN && (!q || n.includes(q)));
+    const menu = document.createElement('div');
+    menu.className = 'paymenu';
+    menu.innerHTML = list.length ? list.map(([n, b]) =>
+      '<button type="button" data-name="' + esc(n) + '"><span style="flex:1">' + esc(n) + '</span><span class="mut">' + b.unpaidN + ' 筆 · ' + money(b.unpaidAmt) + '</span></button>').join('')
+      : '<button type="button" disabled>沒有符合的未結帳人員</button>';
+    nameWrap.appendChild(menu);
+    menu.querySelectorAll('[data-name]').forEach(b => b.onclick = () => {
+      $('settleQ').value = b.dataset.name;
+      settleQuery = b.dataset.name;
+      menu.remove();
+      renderSettlePanel();
+    });
+  };
+  $('settleQ').addEventListener('focus', openNameMenu);
+  $('settleQ').addEventListener('click', openNameMenu);
+  $('settleQ').addEventListener('blur', () => setTimeout(() => {
+    const m = nameWrap.querySelector('.paymenu'); if (m) m.remove();
+  }, 180));
+  $('settleQ').oninput = () => { settleQuery = $('settleQ').value.trim(); renderSettlePanel(); openNameMenu(); };
   renderSettlePanel();
   $('viewStats').querySelectorAll('[data-sact]').forEach(b => b.onclick = () =>
     openEdit(rows.filter(r => stateOf(r) === (b.dataset.sact === 'settle' ? '未結帳' : '待定價'))));
