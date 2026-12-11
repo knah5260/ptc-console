@@ -230,7 +230,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.9.3';
+const VERSION = '1.9.4';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -664,7 +664,7 @@ function renderGroups() {
       (g.resOther.length ? ' <span class="badge b-reserved">已被 ' + esc(resNames) + ' 保留 ' + g.resOther.length + '</span>' : '') +
       '</div>' +
        '<div class="meta">' + (sheets.length > 1 && g.sheetName ? esc(g.sheetName) + ' · ' : '') + esc(g.tab) + ' · 庫存 <b>' + stock + '</b> 隻' +
-      (g.sold.length ? ' · 已售出 ' + g.sold.length : '') + '</div>' +
+      '</div>' +
       actions +
       '</div>';
   }).join('');
