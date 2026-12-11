@@ -11,6 +11,8 @@
 body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#00b3dd!important;border-color:#00b3dd!important;color:#03222b!important;font-weight:700}
 body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#0075de!important;border-color:#0075de!important;color:#fff!important;font-weight:700}
 header h1, header .sub{text-align:left}
+.settle-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:10px}
+@media(max-width:700px){.settle-grid{grid-template-columns:1fr}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -178,7 +180,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -206,6 +208,7 @@ let rows = [];           // {tab,row,status,price,pay,buyer,acc,pwd,item,note}
 let sel = new Set();     // key = tab + '!' + row
 let fTab = '全部', fStatus = '全部', limit = 100;
 let viewMode = 'group';
+let settleQuery = '';
 const groupQty = {};
 const keyOf = r => (r.sheetId || '') + '|' + r.tab + '!' + r.row;
 const myName = () => (me && localStorage.getItem('ptcName:' + me.email)) || (me ? me.name : '');
@@ -859,14 +862,11 @@ function renderStats() {
       (b.pendN ? ' <span class="badge b-pending">待定價 ' + b.pendN + ' 筆</span>' : '') + '</span>' +
       '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
       || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
-    '<label>依人結帳：搜尋名字，一次填付款方式</label>' +
-    '<label class="search" style="margin-top:6px"><span>⌕</span><input id="settleQ" list="peopleList" placeholder="搜尋名字，例如 學霸"></label>' +
+    '<label>依人結帳：搜尋名字</label>' +
+    '<label class="search" style="margin-top:6px"><span>⌕</span><input id="settleQ" list="peopleList" placeholder="搜尋名字，例如 學霸" value="' + esc(settleQuery) + '"></label>' +
     '<datalist id="peopleList">' + people.map(([n]) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
-    '<div class="mut" id="settleInfo" style="margin-top:6px"></div>' +
-    '<div class="acts"><button class="small pri" id="btnSettlePerson">結帳此人全部未結帳</button>' +
-    (totUnpaidN ? '<button class="small" data-sact="settle">結帳全部未結帳（' + totUnpaidN + ' 筆）</button>' : '') +
-    (rows.some(r => stateOf(r) === '待定價') ? '<button class="small pri" data-sact="price">補全部待定價</button>' : '') +
-    '</div>' +
+    '<div id="settlePanel"></div>' +
+    (rows.some(r => stateOf(r) === '待定價') ? '<div class="acts"><button class="small" data-sact="price">補全部待定價</button></div>' : '') +
     '<div class="mut" style="margin-top:8px">自己的未結帳和待定價，也可以在「我的」頁處理。</div></div>' +
     '<div class="card"><div class="ttl" style="margin-bottom:6px">庫存與售出</div>' +
     inv.map(x => '<div class="stat"><span>' + esc(x.t) + '</span><span>未售出 <b>' + x.unsold + '</b> / ' + x.total + ' · 已售金額 ' + money(x.amt) + '</span></div>').join('') +
@@ -875,21 +875,43 @@ function renderStats() {
     (people.filter(([, b]) => b.soldN).sort((a, b) => b[1].soldAmt - a[1].soldAmt)
       .map(([name, b]) => '<div class="stat"><span>' + esc(name) + '</span><span>' + b.soldN + ' 筆 · ' + money(b.soldAmt) + '</span></div>').join('')
       || '<div class="mut">尚無售出紀錄</div>') + '</div>';
-  const settleRows = () => {
-    const q = $('settleQ').value.trim();
-    return q ? rows.filter(r => stateOf(r) === '未結帳' && r.buyer.includes(q)) : [];
-  };
-  $('settleQ').oninput = () => {
+  const settleRows = () => settleQuery
+    ? rows.filter(r => stateOf(r) === '未結帳' && r.buyer.includes(settleQuery)) : [];
+  const renderSettlePanel = () => {
     const rs = settleRows();
-    $('settleInfo').textContent = $('settleQ').value.trim()
-      ? (rs.length ? '找到 ' + rs.length + ' 筆未結帳，共 ' + money(rs.reduce((a, r) => a + num(r.price), 0)) : '這個人沒有未結帳紀錄')
-      : '';
+    const panel = $('settlePanel');
+    if (!settleQuery) { panel.innerHTML = ''; return; }
+    if (!rs.length) { panel.innerHTML = '<div class="mut" style="margin-top:8px">這個人沒有未結帳紀錄</div>'; return; }
+    panel.innerHTML = '<div class="settle-grid"><div>' +
+      rs.map(r => '<label class="stat" style="cursor:pointer"><span><input type="checkbox" class="settleChk" value="' + esc(keyOf(r)) + '" checked> ' +
+        '<b>' + esc(r.item) + '</b>' + (r.note ? ' ＋' + esc(r.note) : '') +
+        ' <span class="mut">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) + '</span></span>' +
+        '<span>' + money(num(r.price)) + '</span></label>').join('') +
+      '</div><div><div class="mut">勾選總額</div><div class="big" id="settleTotal"></div>' +
+      '<label>付款方式</label><input class="inp" id="settlePay" placeholder="例如 現金 / 匯款 / LINE Pay">' +
+      '<div class="acts"><button class="small" id="btnSettleAll">全部勾選</button>' +
+      '<button class="small pri" id="btnSettleGo">結帳勾選的</button></div></div></div>';
+    const upd = () => {
+      const picked = rs.filter(r => panel.querySelector('.settleChk[value="' + CSS.escape(keyOf(r)) + '"]').checked);
+      $('settleTotal').textContent = money(picked.reduce((a, r) => a + num(r.price), 0)) + '（' + picked.length + ' 筆）';
+      return picked;
+    };
+    panel.querySelectorAll('.settleChk').forEach(c => c.onchange = upd);
+    upd();
+    $('btnSettleAll').onclick = () => { panel.querySelectorAll('.settleChk').forEach(c => c.checked = true); upd(); };
+    $('btnSettleGo').onclick = async () => {
+      const picked = upd();
+      const pay = $('settlePay').value.trim();
+      if (!picked.length) { toast('先勾選要結帳的項目'); return; }
+      if (!pay) { toast('請填付款方式'); return; }
+      try {
+        const ok = await writeRows(picked, f => [f.status, f.price, pay, f.buyer]);
+        if (ok) toast('已結帳 ' + picked.length + ' 筆，共 ' + money(picked.reduce((a, r) => a + num(r.price), 0)));
+      } catch (e) {}
+    };
   };
-  $('btnSettlePerson').onclick = () => {
-    const rs = settleRows();
-    if (!rs.length) { toast('先搜尋一個有未結帳紀錄的人'); return; }
-    openEdit(rs);
-  };
+  $('settleQ').oninput = () => { settleQuery = $('settleQ').value.trim(); renderSettlePanel(); };
+  renderSettlePanel();
   $('viewStats').querySelectorAll('[data-sact]').forEach(b => b.onclick = () =>
     openEdit(rows.filter(r => stateOf(r) === (b.dataset.sact === 'settle' ? '未結帳' : '待定價'))));
 }
