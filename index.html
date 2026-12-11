@@ -35,6 +35,9 @@ h1{font-size:27px;margin:0;font-weight:700;letter-spacing:-.02em}
 .b-sold{background:rgba(255,255,255,.18);color:#fff}
 .b-unpaid{background:rgba(240,180,90,.38);color:#fff}
 .b-pending{background:rgba(190,130,255,.38);color:#fff}
+.b-reserved{background:rgba(255,150,60,.45);color:#fff}
+.card.locked{opacity:.55}
+body[data-theme="light"] .b-reserved{background:rgba(230,120,20,.25)}
 .price{font-weight:700}
 .acts{display:flex;gap:8px;margin-top:12px}
 .acts button{flex:1}
@@ -51,9 +54,6 @@ button:disabled{opacity:.45}
 .search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
 .search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:15px;min-width:0}
 .inp{height:46px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px;width:100%;-webkit-appearance:none;appearance:none}
-.stepper{display:flex;align-items:center;gap:10px;margin-top:10px}
-.stepper button{width:38px;height:38px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:19px;font-weight:700;line-height:1}
-.stepper .qty{min-width:64px;text-align:center;font-weight:700}
 .chk{width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px}
 #selbar{position:fixed;left:max(12px,calc(50% - 420px));right:max(12px,calc(50% - 420px));bottom:max(12px,env(safe-area-inset-bottom));z-index:30;display:none;border-radius:32px;padding:10px 12px;background:linear-gradient(180deg,rgba(58,63,74,.55),rgba(28,31,38,.62));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10),0 14px 34px rgba(0,0,0,.55)}
 #selbar .row{gap:8px}
@@ -135,6 +135,7 @@ body[data-theme="light"] #selbar{color:#fff}
   <div id="app" style="display:none">
     <div class="seg">
       <button id="tabList" class="on">庫存列表</button>
+      <button id="tabMine">我的</button>
       <button id="tabStats">統計 / 未結帳</button>
     </div>
     <div id="viewList">
@@ -146,6 +147,7 @@ body[data-theme="light"] #selbar{color:#fff}
       <div class="center" id="empty" style="display:none">沒有符合的項目</div>
       <div class="acts"><button class="small" id="btnMore" style="display:none">顯示更多</button></div>
     </div>
+    <div id="viewMine" style="display:none"></div>
     <div id="viewStats" style="display:none"></div>
   </div>
   <div class="center" id="loading" style="display:none">載入中…</div>
@@ -166,7 +168,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.2.1';
+const VERSION = '1.3.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -193,11 +195,12 @@ function toast(msg, ms) {
 // ---------- 狀態判斷 ----------
 function stateOf(r) {
   if (!r.status && !r.buyer) return '未售出';
+  if (!r.status && r.buyer) return '保留中';
   if (r.buyer && num(r.price) === 0) return '待定價';
   if (num(r.price) > 0 && !r.pay) return '未結帳';
   return '已售出';
 }
-const badge = s => ({'未售出':'b-unsold','已售出':'b-sold','未結帳':'b-unpaid','待定價':'b-pending'}[s]);
+const badge = s => ({'未售出':'b-unsold','已售出':'b-sold','未結帳':'b-unpaid','待定價':'b-pending','保留中':'b-reserved'}[s]);
 
 // ---------- Google 登入 ----------
 let tokenClient = null;
@@ -357,7 +360,7 @@ async function copyText(text, msg) {
   }
   toast(msg);
 }
-const copyBlock = r => r.item + '\n' + r.acc + '\n' + r.pwd;
+const copyBlock = r => r.item + '\n帳：' + r.acc + '\n密：' + r.pwd;
 
 // ---------- 列表 ----------
 function matchQuery(r, q) {
@@ -382,10 +385,10 @@ function renderChips() {
     el.querySelectorAll('button').forEach(c => c.onclick = () => { set(c.dataset.v); limit = 100; renderChips(); render(); });
   };
   mk($('tabChips'), ['全部'].concat(TABS), fTab, v => fTab = v);
-  mk($('stChips'), ['全部', '未售出', '未結帳', '待定價', '已售出'], fStatus, v => fStatus = v);
+  mk($('stChips'), ['全部', '未售出', '保留中', '未結帳', '待定價', '已售出'], fStatus, v => fStatus = v);
 }
 function render() {
-  renderList(); renderStats(); renderSelbar();
+  renderList(); renderMine(); renderStats(); renderSelbar();
 }
 function renderList() {
   const list = filtered();
@@ -393,32 +396,31 @@ function renderList() {
   $('countLine').textContent = '共 ' + list.length + ' 筆' + (list.length > limit ? '，先顯示前 ' + limit + ' 筆' : '');
   $('empty').style.display = list.length ? 'none' : '';
   $('btnMore').style.display = list.length > limit ? '' : 'none';
-  const groups = {};
-  rows.forEach(x => { if (stateOf(x) === '未售出') (groups[x.tab + '|' + x.item] = groups[x.tab + '|' + x.item] || []).push(x); });
   $('list').innerHTML = list.slice(0, limit).map(r => {
     const st = stateOf(r), k = keyOf(r);
-    const grp = groups[r.tab + '|' + r.item] || [];
-    const grpSel = grp.filter(x => sel.has(keyOf(x))).length;
-    return '<div class="card' + (sel.has(k) ? ' sel' : '') + '">' +
+    const mine = r.buyer && r.buyer === myName();
+    const locked = st === '保留中' && !mine;
+    return '<div class="card' + (sel.has(k) ? ' sel' : '') + (locked ? ' locked' : '') + '">' +
       '<div class="row" style="align-items:flex-start">' +
-      '<input type="checkbox" class="chk" data-k="' + esc(k) + '"' + (sel.has(k) ? ' checked' : '') + '>' +
+      '<input type="checkbox" class="chk" data-k="' + esc(k) + '"' + (sel.has(k) ? ' checked' : '') + (locked ? ' disabled' : '') + '>' +
       '<div style="flex:1;min-width:0">' +
-        '<div class="ttl">' + esc(r.item || '(無項目名稱)') + ' <span class="badge ' + badge(st) + '">' + st + '</span></div>' +
+        '<div class="ttl">' + esc(r.item || '(無項目名稱)') + ' <span class="badge ' + badge(st) + '">' +
+          (st === '保留中' ? (mine ? '我保留中' : '已被 ' + esc(r.buyer) + ' 保留') : st) + '</span></div>' +
         (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
         '<div class="meta">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) +
         (num(r.price) ? ' · <span class="price">' + money(num(r.price)) + '</span>' : '') +
         (r.buyer ? ' · 買家 ' + esc(r.buyer) : '') +
         (r.pay ? ' · ' + esc(r.pay) : '') + '</div>' +
       '</div></div>' +
-      (grp.length > 1 ? '<div class="stepper"><span class="mut">同項目數量</span>' +
-        '<button data-act="minus" data-k="' + esc(k) + '"' + (grpSel === 0 ? ' disabled' : '') + '>−</button>' +
-        '<span class="qty">' + grpSel + ' / ' + grp.length + ' 隻</span>' +
-        '<button data-act="plus" data-k="' + esc(k) + '"' + (grpSel >= grp.length ? ' disabled' : '') + '>＋</button></div>' : '') +
-      '<div class="acts">' +
-        '<button class="small" data-act="copy" data-k="' + esc(k) + '">複製帳密</button>' +
-        (st === '未售出' ? '<button class="small pri" data-act="sell" data-k="' + esc(k) + '">售出</button>' : '') +
-        '<button class="small" data-act="edit" data-k="' + esc(k) + '">編輯</button>' +
-      '</div></div>';
+      (locked
+        ? '<div class="acts"><button class="small" disabled>已被保留，暫時鎖定</button></div></div>'
+        : '<div class="acts">' +
+          '<button class="small" data-act="copy" data-k="' + esc(k) + '">複製帳密</button>' +
+          (st === '未售出' ? '<button class="small" data-act="reserve" data-k="' + esc(k) + '">保留</button>' : '') +
+          (st === '保留中' && mine ? '<button class="small" data-act="unreserve" data-k="' + esc(k) + '">取消保留</button>' : '') +
+          (st === '未售出' || (st === '保留中' && mine) ? '<button class="small pri" data-act="sell" data-k="' + esc(k) + '">售出</button>' : '') +
+          '<button class="small" data-act="edit" data-k="' + esc(k) + '">編輯</button>' +
+        '</div></div>');
   }).join('');
   $('list').querySelectorAll('.chk').forEach(c => c.onchange = () => {
     c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k);
@@ -427,20 +429,9 @@ function renderList() {
   $('list').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
     const r = rows.find(x => keyOf(x) === b.dataset.k);
     if (!r) return;
-    if (b.dataset.act === 'plus' || b.dataset.act === 'minus') {
-      const grp = rows.filter(x => x.tab === r.tab && x.item === r.item && stateOf(x) === '未售出');
-      if (b.dataset.act === 'plus') {
-        const next = grp.find(x => !sel.has(keyOf(x)));
-        if (next) sel.add(keyOf(next));
-      } else {
-        const chosen = grp.filter(x => sel.has(keyOf(x)));
-        if (chosen.length) sel.delete(keyOf(chosen[chosen.length - 1]));
-      }
-      const n = grp.filter(x => sel.has(keyOf(x))).length;
-      render();
-      toast(r.item + '：已選 ' + n + ' / ' + grp.length + ' 隻');
-    }
-    else if (b.dataset.act === 'copy') copyText(copyBlock(r), '已複製：' + r.item);
+    if (b.dataset.act === 'copy') copyText(copyBlock(r), '已複製：' + r.item);
+    else if (b.dataset.act === 'reserve') reserveRow(r, true);
+    else if (b.dataset.act === 'unreserve') reserveRow(r, false);
     else if (b.dataset.act === 'sell') openSell([r]);
     else openEdit([r]);
   });
@@ -523,8 +514,14 @@ function openModal(html) { $('sheetBox').innerHTML = html; $('modal').style.disp
 function closeModal() { $('modal').style.display = 'none'; }
 $('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
 
+async function reserveRow(r, on) {
+  try {
+    const ok = await writeRows([r], f => ['', '', '', on ? myName() : ''], {mustBeUnsold: on});
+    if (ok) toast(on ? '已保留：' + r.item + '（其他人暫時不能複製或售出）' : '已取消保留：' + r.item);
+  } catch (e) { /* api 已提示 */ }
+}
 function openSell(targets) {
-  const unsold = targets.filter(r => stateOf(r) === '未售出');
+  const unsold = targets.filter(r => stateOf(r) === '未售出' || (stateOf(r) === '保留中' && r.buyer === myName()));
   if (!unsold.length) { toast('選取的項目都已經售出了'); return; }
   openModal(
     '<h2>售出 ' + unsold.length + ' 筆</h2>' +
@@ -592,6 +589,7 @@ function renderStats() {
     const b = byBuyer[r.buyer] = byBuyer[r.buyer] || {unpaidN: 0, unpaidAmt: 0, pendN: 0, soldAmt: 0, soldN: 0};
     if (st === '未結帳') { b.unpaidN++; b.unpaidAmt += num(r.price); }
     if (st === '待定價') b.pendN++;
+    if (st === '保留中') b.resN = (b.resN || 0) + 1;
     if (num(r.price) > 0) { b.soldN++; b.soldAmt += num(r.price); }
   });
   const people = Object.entries(byBuyer).sort((a, b) => b[1].unpaidAmt - a[1].unpaidAmt);
@@ -619,14 +617,44 @@ function renderStats() {
       .map(([name, b]) => '<div class="stat"><span>' + esc(name) + '</span><span>' + b.soldN + ' 筆 · ' + money(b.soldAmt) + '</span></div>').join('')
       || '<div class="mut">尚無售出紀錄</div>') + '</div>';
 }
-$('tabList').onclick = () => switchView(true);
-$('tabStats').onclick = () => switchView(false);
-function switchView(list) {
-  $('viewList').style.display = list ? '' : 'none';
-  $('viewStats').style.display = list ? 'none' : '';
-  $('tabList').classList.toggle('on', list);
-  $('tabStats').classList.toggle('on', !list);
-  if (!list) renderStats();
+$('tabList').onclick = () => switchView('list');
+$('tabMine').onclick = () => switchView('mine');
+$('tabStats').onclick = () => switchView('stats');
+function switchView(v) {
+  $('viewList').style.display = v === 'list' ? '' : 'none';
+  $('viewMine').style.display = v === 'mine' ? '' : 'none';
+  $('viewStats').style.display = v === 'stats' ? '' : 'none';
+  $('tabList').classList.toggle('on', v === 'list');
+  $('tabMine').classList.toggle('on', v === 'mine');
+  $('tabStats').classList.toggle('on', v === 'stats');
+  if (v === 'mine') renderMine();
+  if (v === 'stats') renderStats();
+}
+function renderMine() {
+  const name = myName();
+  const mine = rows.filter(r => r.buyer === name);
+  const reserved = mine.filter(r => stateOf(r) === '保留中');
+  const unpaid = mine.filter(r => stateOf(r) === '未結帳');
+  const pending = mine.filter(r => stateOf(r) === '待定價');
+  const sold = mine.filter(r => num(r.price) > 0);
+  const unpaidAmt = unpaid.reduce((a, r) => a + num(r.price), 0);
+  const soldAmt = sold.reduce((a, r) => a + num(r.price), 0);
+  const line = r => '<div class="stat"><span>' + esc(r.item) + ' <span class="mut">' + esc(r.tab) + '</span></span><span>' +
+    (num(r.price) ? money(num(r.price)) : '') + (r.pay ? ' · ' + esc(r.pay) : '') + '</span></div>';
+  const section = (title, list, empty) =>
+    '<div class="card"><div class="ttl" style="margin-bottom:6px">' + title + '（' + list.length + '）</div>' +
+    (list.length ? list.map(line).join('') : '<div class="mut">' + empty + '</div>') + '</div>';
+  $('viewMine').innerHTML =
+    '<div class="card"><div class="mut">' + esc(name) + '，你目前的狀況</div>' +
+    '<div class="stat"><span>我保留中</span><b>' + reserved.length + ' 筆</b></div>' +
+    '<div class="stat"><span>未結帳</span><b style="color:var(--amb,#d97706)">' + unpaid.length + ' 筆 · ' + money(unpaidAmt) + '</b></div>' +
+    '<div class="stat"><span>已售出但還沒填價格</span><b>' + pending.length + ' 筆</b></div>' +
+    '<div class="stat"><span>累計售出</span><b>' + sold.length + ' 筆 · ' + money(soldAmt) + '</b></div>' +
+    '<div class="mut" style="margin-top:8px">名字對不上？點上方「顯示名稱」改成跟試算表買家欄一樣的名字，這裡就會正確統計。</div></div>' +
+    section('我保留中的項目', reserved, '目前沒有保留任何項目') +
+    section('未結帳（結帳後補填付款方式）', unpaid, '沒有未結帳的') +
+    section('已售出但還沒填價格', pending, '沒有待補價格的') +
+    section('我賣出的項目', sold, '還沒有售出紀錄');
 }
 
 // ---------- 示範模式（?demo=1，假資料，不連試算表） ----------
@@ -644,7 +672,9 @@ function demoData() {
     mk('色背神獸/異獸', 4, '售出', '500', '8591', '銘叡', '色背烈空坐'),
     mk('雜怪', 2, '', '', '', '', '極巨化色背敲音猴'),
     mk('雜怪', 3, '售出', '400', '', '銘叡', '異色極巨壺壺'),
-    mk('雜怪', 4, '售出', '400', '', '學霸', '色裝扮快龍')
+    mk('雜怪', 4, '售出', '400', '', '學霸', '色裝扮快龍'),
+    mk('雜怪', 5, '', '', '', '學霸', '色背卡比獸'),
+    mk('皮卡丘', 5, '', '', '', '銘叡', '生日帽色背皮')
   ];
 }
 if (DEMO) {
