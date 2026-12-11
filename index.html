@@ -118,6 +118,8 @@ body[data-theme="light"] #selbar{color:#fff}
   <div class="row">
     <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div><div class="sub" id="ver"></div></div>
     <div class="sp"></div>
+    <select id="sheetSel" class="inp" style="display:none;height:42px"></select>
+    <button id="btnSheets" class="small" style="display:none">試算表設定</button>
     <button id="btnTheme" class="small">主題</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
     <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
@@ -170,7 +172,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.4.2';
+const VERSION = '1.5.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -182,13 +184,24 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
 const money = n => '$' + Math.round(n).toLocaleString('en-US');
 
-let token = null, me = null, sheetId = localStorage.getItem('ptcSheetId') || '';
+let token = null, me = null;
+let sheets = [];
+try { sheets = JSON.parse(localStorage.getItem('ptcSheets') || '[]'); } catch (e) {}
+if (!sheets.length && localStorage.getItem('ptcSheetId'))
+  sheets = [{id: localStorage.getItem('ptcSheetId'), name: 'PTC簡帳-售賣'}];
+let sheetSel = localStorage.getItem('ptcSheetSel') || 'all';
+const activeSheets = () => sheetSel === 'all' ? sheets : sheets.filter(x => x.id === sheetSel);
+function saveSheets() {
+  localStorage.setItem('ptcSheets', JSON.stringify(sheets));
+  localStorage.setItem('ptcSheetSel', sheetSel);
+  if (sheets[0]) localStorage.setItem('ptcSheetId', sheets[0].id);
+}
 let rows = [];           // {tab,row,status,price,pay,buyer,acc,pwd,item,note}
 let sel = new Set();     // key = tab + '!' + row
 let fTab = '全部', fStatus = '全部', limit = 100;
 let viewMode = 'group';
 const groupQty = {};
-const keyOf = r => r.tab + '!' + r.row;
+const keyOf = r => (r.sheetId || '') + '|' + r.tab + '!' + r.row;
 const myName = () => (me && localStorage.getItem('ptcName:' + me.email)) || (me ? me.name : '');
 
 function toast(msg, ms) {
@@ -265,8 +278,9 @@ async function onSignedIn() {
   }
   $('who').textContent = myName() + '（' + me.email + '）';
   $('btnAuth').textContent = '切換帳號';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = '';
-  if (!sheetId) { $('setup').style.display = ''; return; }
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = '';
+  if (!sheets.length) { $('setup').style.display = ''; return; }
+  renderSheetSel();
   loadAll();
 }
 $('btnName').onclick = () => {
@@ -277,8 +291,43 @@ function onSignedInSoft() { $('who').textContent = myName() + '（' + me.email +
 $('btnSetup').onclick = () => {
   const m = $('sheetUrl').value.match(/spreadsheets\/d\/([\w-]+)/) || $('sheetUrl').value.trim().match(/^([\w-]{20,})$/);
   if (!m) { toast('連結格式不對，請貼完整的試算表連結', 4000); return; }
-  sheetId = m[1]; localStorage.setItem('ptcSheetId', sheetId);
+  sheets = [{id: m[1], name: 'PTC簡帳-售賣'}]; sheetSel = 'all'; saveSheets(); renderSheetSel();
   $('setup').style.display = 'none'; loadAll();
+};
+function renderSheetSel() {
+  const sel = $('sheetSel');
+  sel.innerHTML = '<option value="all">全部試算表（' + sheets.length + ' 份）</option>' +
+    sheets.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('');
+  sel.value = sheets.some(x => x.id === sheetSel) ? sheetSel : 'all';
+  sheetSel = sel.value;
+}
+$('sheetSel').onchange = () => { sheetSel = $('sheetSel').value; saveSheets(); sel.clear(); loadAll(); };
+$('btnSheets').onclick = () => {
+  openModal(
+    '<h2>試算表設定</h2>' +
+    '<div class="mut">格式需跟現在這份一樣：有「皮卡丘、色背神獸/異獸、雜怪」分頁，欄位順序相同。你的 Google 帳號要有每份試算表的編輯權限。</div>' +
+    sheets.map((x, i) => '<div class="stat"><span><b>' + esc(x.name) + '</b></span>' +
+      '<button class="small" data-del="' + i + '">移除</button></div>').join('') +
+    '<label>新增試算表名稱</label><input class="inp" id="nsName" placeholder="例如 PTC簡帳-售賣2">' +
+    '<label>試算表連結</label><input class="inp" id="nsUrl" placeholder="https://docs.google.com/spreadsheets/d/...">' +
+    '<div class="acts"><button class="small" id="mCancel">關閉</button><button class="primary" id="mOk">新增</button></div>');
+  $('mCancel').onclick = closeModal;
+  $('sheetBox').querySelectorAll('[data-del]').forEach(b => b.onclick = () => {
+    const removed = sheets.splice(+b.dataset.del, 1)[0];
+    if (sheetSel === removed.id) sheetSel = 'all';
+    saveSheets(); renderSheetSel(); closeModal(); loadAll();
+    toast('已移除「' + removed.name + '」（試算表本身不受影響）');
+  });
+  $('mOk').onclick = () => {
+    const name = $('nsName').value.trim();
+    const m = $('nsUrl').value.match(/spreadsheets\/d\/([\w-]+)/);
+    if (!name) { toast('請填名稱'); return; }
+    if (!m) { toast('連結格式不對', 4000); return; }
+    if (sheets.some(x => x.id === m[1])) { toast('這份試算表已經加過了'); return; }
+    sheets.push({id: m[1], name});
+    saveSheets(); renderSheetSel(); closeModal(); loadAll();
+    toast('已新增試算表「' + name + '」');
+  };
 };
 $('btnRefresh').onclick = () => loadAll();
 let autoOn = localStorage.getItem('ptcAuto') !== '0', autoBusy = false, lastHash = '';
@@ -295,7 +344,7 @@ setInterval(async () => {
   autoCount--;
   if (autoCount > 0) { autoLabel(); return; }
   autoCount = 3; autoLabel();
-  if (autoBusy || DEMO || !token || !sheetId || document.hidden) return;
+  if (autoBusy || DEMO || !token || !sheets.length || document.hidden) return;
   if ($('modal').style.display === 'flex') return;      // 編輯中不打擾
   if (document.activeElement === $('q')) return;        // 搜尋打字中不重畫
   autoBusy = true;
@@ -317,9 +366,9 @@ setInterval(async () => {
 }, 1000);
 
 // ---------- 讀寫試算表 ----------
-async function api(path, opt) {
+async function api(path, opt, sid) {
   opt = opt || {};
-  const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + path, {
+  const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + (sid || (sheets[0] && sheets[0].id)) + path, {
     method: opt.method || 'GET',
     headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
     body: opt.body ? JSON.stringify(opt.body) : undefined
@@ -333,22 +382,26 @@ async function api(path, opt) {
   }
   return j;
 }
-function parseTab(tab, values) {
+function parseTab(tab, values, sheet) {
   const out = [];
   (values || []).slice(1).forEach((v, i) => {
     const g = n => String(v[n] ?? '').trim();
     if (!g(5) && !g(7)) return;               // 沒有帳號也沒有內容的空列跳過
-    out.push({tab, row: i + 2, status: g(1), price: g(2), pay: g(3), buyer: g(4),
+    out.push({tab, sheetId: sheet ? sheet.id : '', sheetName: sheet ? sheet.name : '', row: i + 2, status: g(1), price: g(2), pay: g(3), buyer: g(4),
               acc: g(5), pwd: g(6), item: g(7), note: g(8)});
   });
   return out;
 }
 async function fetchTabs() {
   if (DEMO) return demoData();
-  const ranges = TABS.map(t => 'ranges=' + encodeURIComponent(t + '!A1:I3000')).join('&');
-  const j = await api('/values:batchGet?' + ranges);
   let all = [];
-  (j.valueRanges || []).forEach((vr, i) => { all = all.concat(parseTab(TABS[i], vr.values)); });
+  for (const sheet of activeSheets()) {
+    const ranges = TABS.map(t => 'ranges=' + encodeURIComponent(t + '!A1:I3000')).join('&');
+    try {
+      const j = await api('/values:batchGet?' + ranges, {}, sheet.id);
+      (j.valueRanges || []).forEach((vr, i) => { all = all.concat(parseTab(TABS[i], vr.values, sheet)); });
+    } catch (e) { toast('讀不到試算表「' + sheet.name + '」，已略過', 5000); }
+  }
   return all;
 }
 async function loadAll() {
@@ -379,8 +432,12 @@ async function writeRows(targets, build, opts) {
     return false;
   }
   if (!DEMO) {
-    const data = targets.map(t => ({range: t.tab + '!B' + t.row + ':E' + t.row, values: [build(byKey[keyOf(t)])]}));
-    await api('/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'USER_ENTERED', data}});
+    const bySheet = {};
+    targets.forEach(t => { (bySheet[t.sheetId] = bySheet[t.sheetId] || []).push(t); });
+    for (const sid of Object.keys(bySheet)) {
+      const data = bySheet[sid].map(t => ({range: t.tab + '!B' + t.row + ':E' + t.row, values: [build(byKey[keyOf(t)])]}));
+      await api('/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'USER_ENTERED', data}}, sid);
+    }
   } else {
     targets.forEach(t => { const v = build(t); t.status = v[0]; t.price = String(v[1]); t.pay = v[2]; t.buyer = v[3]; });
   }
@@ -437,14 +494,14 @@ function setMode(m) {
 function render() {
   renderList(); renderMine(); renderStats(); renderSelbar();
 }
-function groupKey(r) { return r.tab + '|' + r.item + '|' + r.note; }
+function groupKey(r) { return (r.sheetId || '') + '|' + r.tab + '|' + r.item + '|' + r.note; }
 function buildGroups() {
   const q = $('q').value.trim().toLowerCase();
   const map = new Map();
   rows.forEach(r => {
     if (fTab !== '全部' && r.tab !== fTab) return;
     const k = groupKey(r);
-    if (!map.has(k)) map.set(k, {key: k, tab: r.tab, item: r.item, note: r.note, rows: []});
+    if (!map.has(k)) map.set(k, {key: k, tab: r.tab, item: r.item, note: r.note, sheetName: r.sheetName, rows: []});
     map.get(k).rows.push(r);
   });
   let groups = [...map.values()];
@@ -511,7 +568,7 @@ function renderGroups() {
       (g.resMine.length ? ' <span class="badge b-reserved">我保留中 ' + g.resMine.length + '</span>' : '') +
       (g.resOther.length ? ' <span class="badge b-reserved">已被 ' + esc(resNames) + ' 保留 ' + g.resOther.length + '</span>' : '') +
       '</div>' +
-      '<div class="meta">' + esc(g.tab) + ' · 庫存 <b>' + stock + '</b> 隻' +
+       '<div class="meta">' + (sheets.length > 1 && g.sheetName ? esc(g.sheetName) + ' · ' : '') + esc(g.tab) + ' · 庫存 <b>' + stock + '</b> 隻' +
       (g.sold.length ? ' · 已售出 ' + g.sold.length : '') + '</div>' +
       actions +
       '</div>';
@@ -575,7 +632,7 @@ function renderList() {
         '<div class="ttl">' + esc(r.item || '(無項目名稱)') + ' <span class="badge ' + badge(st) + '">' +
           (st === '保留中' ? (mine ? '我保留中' : '已被 ' + esc(r.buyer) + ' 保留') : st) + '</span></div>' +
         (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
-        '<div class="meta">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) +
+         '<div class="meta">' + (sheets.length > 1 && r.sheetName ? esc(r.sheetName) + ' · ' : '') + esc(r.tab) + ' · 帳號 ' + esc(r.acc) +
         (num(r.price) ? ' · <span class="price">' + money(num(r.price)) + '</span>' : '') +
         (r.buyer ? ' · 買家 ' + esc(r.buyer) : '') +
         (r.pay ? ' · ' + esc(r.pay) : '') + '</div>' +
@@ -864,7 +921,7 @@ if (DEMO) {
   me = {email: 'demo@example.com', name: '銘叡'};
   $('who').textContent = '示範模式（假資料，不會寫入試算表）';
   $('btnAuth').style.display = 'none';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = '';
   loadAll();
 } else initAuth();
 $('ver').textContent = 'v' + VERSION;
