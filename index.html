@@ -230,7 +230,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.9.4';
+const VERSION = '1.9.5';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -621,7 +621,7 @@ function renderGroups() {
   $('btnMore').style.display = groups.length > limit ? '' : 'none';
   $('list').innerHTML = groups.slice(0, limit).map(g => {
     const stock = g.unsold.length;
-    const qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
+    const qty = Math.min(groupQty[g.key] || 0, stock);
     const resNames = [...new Set(g.resOther.map(r => r.buyer))].join('、');
     let actions;
     if (fStatus === '未結帳' || fStatus === '待定價' || fStatus === '已售出') {
@@ -645,13 +645,13 @@ function renderGroups() {
     } else {
       actions = '<div class="stepper" style="display:flex;align-items:center;gap:10px;margin-top:10px">' +
         '<span class="mut">取件數量</span>' +
-        '<button class="small" data-gact="minus" data-gk="' + esc(g.key) + '"' + (qty <= 1 ? ' disabled' : '') + '>−</button>' +
+        '<button class="small" data-gact="minus" data-gk="' + esc(g.key) + '"' + (qty <= 0 ? ' disabled' : '') + '>−</button>' +
         '<b style="min-width:52px;text-align:center">' + qty + ' / ' + stock + '</b>' +
         '<button class="small" data-gact="plus" data-gk="' + esc(g.key) + '"' + (qty >= stock ? ' disabled' : '') + '>＋</button></div>' +
         '<div class="acts">' +
-        '<button class="small" data-gact="pick" data-gk="' + esc(g.key) + '">取件複製（自動保留）</button>' +
-        '<button class="small" data-gact="reserve" data-gk="' + esc(g.key) + '">保留</button>' +
-        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '">售出</button></div>' +
+        '<button class="small" data-gact="pick" data-gk="' + esc(g.key) + '"' + (qty <= 0 ? ' disabled' : '') + '>取件複製（自動保留）</button>' +
+        '<button class="small" data-gact="reserve" data-gk="' + esc(g.key) + '"' + (qty <= 0 ? ' disabled' : '') + '>保留</button>' +
+        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '"' + (qty <= 0 ? ' disabled' : '') + '>售出</button></div>' +
         (g.resMine.length ? '<div class="acts">' +
           '<button class="small" data-gact="copyMine" data-gk="' + esc(g.key) + '">複製我保留的（' + g.resMine.length + '）</button>' +
           '<button class="small" data-gact="unreserveMine" data-gk="' + esc(g.key) + '">取消保留</button>' +
@@ -672,9 +672,9 @@ function renderGroups() {
     const g = buildGroups().find(x => x.key === b.dataset.gk);
     if (!g) return;
     const stock = g.unsold.length;
-    let qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
+    let qty = Math.min(groupQty[g.key] || 0, stock);
     if (b.dataset.gact === 'plus') { groupQty[g.key] = Math.min(qty + 1, stock); renderList(); return; }
-    if (b.dataset.gact === 'minus') { groupQty[g.key] = Math.max(qty - 1, 1); renderList(); return; }
+    if (b.dataset.gact === 'minus') { groupQty[g.key] = Math.max(qty - 1, 0); renderList(); return; }
     if (b.dataset.gact === 'copyState') {
       const inState = g.rows.filter(r => stateOf(r) === fStatus);
       await copyText(inState.map(copyBlock).join('\n\n'), '已複製 ' + inState.length + ' 筆帳密');
