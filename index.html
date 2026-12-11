@@ -120,9 +120,9 @@ body[data-theme="light"] #selbar{color:#fff}
     <div class="sp"></div>
     <select id="sheetSel" class="inp" style="display:none;height:42px"></select>
     <button id="btnSheets" class="small" style="display:none">試算表設定</button>
-    <button id="btnLogout" class="small" style="display:none;color:#ff5a5a">登出</button>
     <button id="btnTheme" class="small">主題</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
+    <button id="btnLogout" class="small" style="display:none;color:#ff5a5a">登出</button>
     <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
     <button id="btnRefresh" class="small" style="display:none">重新整理</button>
     <button id="btnAuth" class="small pri">Google 登入</button>
@@ -173,7 +173,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.2';
+const VERSION = '1.5.3';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
