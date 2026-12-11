@@ -173,7 +173,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.3';
+const VERSION = '1.5.4';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -250,6 +250,7 @@ function initAuth() {
 }
 let silentTry = false;
 function restoreSession() {
+  if (localStorage.getItem('ptcLoggedOut')) return;
   let tok = null, savedMe = null;
   try { tok = JSON.parse(localStorage.getItem('ptcTok') || 'null'); } catch (e) {}
   try { savedMe = JSON.parse(localStorage.getItem('ptcMe') || 'null'); } catch (e) {}
@@ -263,6 +264,7 @@ function restoreSession() {
 }
 $('btnAuth').onclick = () => {
   if (DEMO) return;
+  localStorage.removeItem('ptcLoggedOut');
   if (!tokenClient) { toast('登入元件還在載入，稍等一下再按'); return; }
   tokenClient.requestAccessToken({prompt: me ? '' : 'select_account'});
 };
@@ -336,7 +338,7 @@ $('btnLogout').onclick = () => {
     if (me && me.email) google.accounts.oauth2.revoke(me.email, () => {});
   }
   token = null; me = null; rows = []; sel.clear();
-  localStorage.removeItem('ptcToken'); localStorage.removeItem('ptcTokenExp');
+  localStorage.removeItem('ptcTok'); localStorage.removeItem('ptcMe'); localStorage.setItem('ptcLoggedOut', '1');
   ['btnName','btnRefresh','btnAuto','btnSheets','btnLogout','sheetSel'].forEach(id => $(id).style.display = 'none');
   $('app').style.display = 'none';
   $('auth').style.display = '';
