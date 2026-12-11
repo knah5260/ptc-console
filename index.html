@@ -464,7 +464,7 @@ document.addEventListener('scroll', e => { if (pickEl && !pickEl.contains(e.targ
 $('btnMore').onclick = () => { limit += 200; renderList(); };
 function selectedRows() { return rows.filter(r => sel.has(keyOf(r))); }
 function renderSelbar() {
-  $('selbar').style.display = sel.size ? '' : 'none';
+  $('selbar').style.display = sel.size ? 'block' : 'none';
   $('selCount').textContent = '已選 ' + sel.size;
 }
 $('btnSelAll').onclick = () => {
