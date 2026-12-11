@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PTC 簡帳控制台</title>
+<meta name="theme-color" content="#35477e">
+<link rel="stylesheet" id="theme-css" href="theme-cabin.css">
+<script src="lg.js?v=2.3.1"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+:root{--bg:#000;--card:#171A20;--card2:#1F232B;--line:#262A32;--bd:#23272F;--tx:#F2F3F5;--mut:#A3A9B2;--dim:#6B717B;--acc:#F59A4A}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Noto Sans TC",sans-serif;font-variant-numeric:tabular-nums}
+body{padding:calc(14px + env(safe-area-inset-top)) 16px 130px}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+button{cursor:pointer}
+main,header{max-width:860px;margin:0 auto}
+header{margin-bottom:12px}
+h1{font-size:27px;margin:0;font-weight:700;letter-spacing:-.02em}
+.sub{font-size:13px;color:var(--mut)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sp{flex:1}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:16px;margin-bottom:12px}
+.card.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.ttl{font-size:16px;font-weight:700;line-height:1.4}
+.note{color:var(--mut);font-size:13px;margin-top:2px}
+.meta{color:var(--dim);font-size:13px;margin-top:4px;line-height:1.55;word-break:break-all}
+.badge{display:inline-block;flex-shrink:0;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;vertical-align:2px}
+.b-unsold{background:rgba(80,210,140,.3);color:#fff}
+.b-sold{background:rgba(255,255,255,.18);color:#fff}
+.b-unpaid{background:rgba(240,180,90,.38);color:#fff}
+.b-pending{background:rgba(190,130,255,.38);color:#fff}
+.price{font-weight:700}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{flex:1}
+.primary{height:50px;border:0;border-radius:999px;background:var(--acc);color:#22252c;font-size:16px;font-weight:700;padding:0 20px}
+.small{height:40px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:14px;font-weight:600;padding:0 14px}
+.small.pri{background:var(--acc);border-color:var(--acc);color:#22252c}
+button:disabled{opacity:.45}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--card);border-radius:999px;padding:4px;margin-bottom:12px}
+.seg button{height:38px;border:0;border-radius:999px;background:transparent;color:var(--mut);font-size:14px;font-weight:600;white-space:nowrap}
+.seg button.on{background:var(--acc);color:#22252c}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.chips button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px;font-weight:600}
+.chips button.on{background:var(--acc);border-color:var(--acc);color:#22252c}
+.search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
+.search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:15px;min-width:0}
+.inp{height:46px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px;width:100%;-webkit-appearance:none;appearance:none}
+.chk{width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px}
+#selbar{position:fixed;left:max(12px,calc(50% - 420px));right:max(12px,calc(50% - 420px));bottom:max(12px,env(safe-area-inset-bottom));z-index:30;display:none;border-radius:32px;padding:10px 12px;background:linear-gradient(180deg,rgba(58,63,74,.55),rgba(28,31,38,.62));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10),0 14px 34px rgba(0,0,0,.55)}
+#selbar .row{gap:8px}
+#selbar button{flex:1}
+.sheet{position:fixed;inset:0;justify-content:center;background:rgba(0,0,0,.55);z-index:40;display:none;align-items:flex-end}
+.sheet .panel{width:100%;max-width:600px;background:#15181D;border-radius:24px 24px 0 0;padding:20px 18px calc(22px + env(safe-area-inset-bottom));max-height:88%;overflow-y:auto}
+.sheet h2{margin:0 0 4px;font-size:18px}
+.sheet label{display:block;color:var(--mut);font-size:13px;margin:14px 0 6px}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(30,40,74,.94);border:1px solid var(--bd);color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:600;z-index:60;display:none;max-width:92vw;text-align:center;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+.stat{display:flex;justify-content:space-between;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);font-size:15px}
+.stat:last-child{border-bottom:0}
+.big{font-size:38px;font-weight:700;letter-spacing:-.03em}
+.mut{color:var(--mut);font-size:13px}
+.center{text-align:center;padding:36px 10px;color:var(--mut)}
+@media(min-width:700px){#list{display:grid;grid-template-columns:1fr 1fr;gap:12px}#list .card{margin-bottom:0}}
+</style>
+</head>
+<body>
+<header>
+  <div class="row">
+    <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div></div>
+    <div class="sp"></div>
+    <button id="btnTheme" class="small">主題</button>
+    <button id="btnName" class="small" style="display:none">顯示名稱</button>
+    <button id="btnRefresh" class="small" style="display:none">重新整理</button>
+    <button id="btnAuth" class="small pri">Google 登入</button>
+  </div>
+</header>
+<main>
+  <div id="setup" class="card" style="display:none">
+    <div class="ttl">第一次使用：貼上試算表連結</div>
+    <p class="mut">把「PTC簡帳-售賣」的 Google 試算表連結貼在下面，之後這台裝置會記住。你的 Google 帳號必須有這份試算表的編輯權限。</p>
+    <input class="inp" id="sheetUrl" placeholder="https://docs.google.com/spreadsheets/d/...">
+    <div class="acts"><button class="primary" id="btnSetup">儲存並載入</button></div>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="seg">
+      <button id="tabList" class="on">庫存列表</button>
+      <button id="tabStats">統計 / 未結帳</button>
+    </div>
+    <div id="viewList">
+      <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目 / 帳號 / 密碼 / 買家…"></label>
+      <div class="chips" id="tabChips"></div>
+      <div class="chips" id="stChips"></div>
+      <div class="mut" id="countLine" style="margin-bottom:8px"></div>
+      <div id="list"></div>
+      <div class="center" id="empty" style="display:none">沒有符合的項目</div>
+      <div class="acts"><button class="small" id="btnMore" style="display:none">顯示更多</button></div>
+    </div>
+    <div id="viewStats" style="display:none"></div>
+  </div>
+  <div class="center" id="loading" style="display:none">載入中…</div>
+</main>
+
+<div id="selbar">
+  <div class="row">
+    <b id="selCount"></b>
+    <button id="btnSelCopy" class="small pri">複製全部</button>
+    <button id="btnSelSell" class="small pri">售出</button>
+    <button class="small" id="btnSelEdit">批次編輯</button>
+    <button class="small" id="btnSelClear">清除</button>
+  </div>
+</div>
+
+<div class="sheet" id="modal"><div class="panel" id="sheetBox"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+const CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';
+const TABS = ['皮卡丘', '色背神獸/異獸', '雜怪'];
+const DEMO = new URLSearchParams(location.search).has('demo');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => { const n = parseFloat(String(v ?? '').replace(/,/g, '')); return isNaN(n) ? 0 : n; };
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+let token = null, me = null, sheetId = localStorage.getItem('ptcSheetId') || '';
+let rows = [];           // {tab,row,status,price,pay,buyer,acc,pwd,item,note}
+let sel = new Set();     // key = tab + '!' + row
+let fTab = '全部', fStatus = '全部', limit = 100;
+const keyOf = r => r.tab + '!' + r.row;
+const myName = () => (me && localStorage.getItem('ptcName:' + me.email)) || (me ? me.name : '');
+
+function toast(msg, ms) {
+  const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', ms || 2600);
+}
+
+// ---------- 狀態判斷 ----------
+function stateOf(r) {
+  if (!r.status && !r.buyer) return '未售出';
+  if (r.buyer && num(r.price) === 0) return '待定價';
+  if (num(r.price) > 0 && !r.pay) return '未結帳';
+  return '已售出';
+}
+const badge = s => ({'未售出':'b-unsold','已售出':'b-sold','未結帳':'b-unpaid','待定價':'b-pending'}[s]);
+
+// ---------- Google 登入 ----------
+let tokenClient = null;
+function initAuth() {
+  if (DEMO) return;
+  const wait = setInterval(() => {
+    if (window.google && google.accounts) {
+      clearInterval(wait);
+      tokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: CLIENT_ID,
+        scope: 'https://www.googleapis.com/auth/spreadsheets openid email profile',
+        callback: async resp => {
+          if (resp.error) { toast('登入失敗：' + resp.error, 5000); return; }
+          token = resp.access_token;
+          try {
+            const u = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers: {Authorization: 'Bearer ' + token}})).json();
+            me = {email: (u.email || '').toLowerCase(), name: u.name || u.given_name || ''};
+            onSignedIn();
+          } catch (e) { toast('讀取帳號資訊失敗，請再試一次', 5000); }
+        },
+        error_callback: e => toast('登入視窗被關閉或被封鎖，請再試一次', 5000)
+      });
+    }
+  }, 200);
+}
+$('btnAuth').onclick = () => {
+  if (DEMO) return;
+  if (!tokenClient) { toast('登入元件還在載入，稍等一下再按'); return; }
+  tokenClient.requestAccessToken({prompt: me ? '' : 'select_account'});
+};
+function onSignedIn() {
+  $('who').textContent = myName() + '（' + me.email + '）';
+  $('btnAuth').textContent = '切換帳號';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = '';
+  if (!sheetId) { $('setup').style.display = ''; return; }
+  loadAll();
+}
+$('btnName').onclick = () => {
+  const n = prompt('售出時「買家」欄要填的名字（之後統計也用這個名字）：', myName());
+  if (n && n.trim()) { localStorage.setItem('ptcName:' + me.email, n.trim()); onSignedInSoft(); toast('已設定為「' + n.trim() + '」'); }
+};
+function onSignedInSoft() { $('who').textContent = myName() + '（' + me.email + '）'; }
+$('btnSetup').onclick = () => {
+  const m = $('sheetUrl').value.match(/spreadsheets\/d\/([\w-]+)/) || $('sheetUrl').value.trim().match(/^([\w-]{20,})$/);
+  if (!m) { toast('連結格式不對，請貼完整的試算表連結', 4000); return; }
+  sheetId = m[1]; localStorage.setItem('ptcSheetId', sheetId);
+  $('setup').style.display = 'none'; loadAll();
+};
+$('btnRefresh').onclick = () => loadAll();
+
+// ---------- 讀寫試算表 ----------
+async function api(path, opt) {
+  opt = opt || {};
+  const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + sheetId + path, {
+    method: opt.method || 'GET',
+    headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'},
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 401) { token = null; toast('登入已過期，請重新登入', 5000); }
+    else if (r.status === 403) toast('這個 Google 帳號沒有試算表權限，請確認已共用編輯權限給你', 6000);
+    else toast('Google 回傳錯誤：' + ((j.error && j.error.message) || r.status), 6000);
+    throw new Error('api ' + r.status);
+  }
+  return j;
+}
+function parseTab(tab, values) {
+  const out = [];
+  (values || []).slice(1).forEach((v, i) => {
+    const g = n => String(v[n] ?? '').trim();
+    if (!g(5) && !g(7)) return;               // 沒有帳號也沒有內容的空列跳過
+    out.push({tab, row: i + 2, status: g(1), price: g(2), pay: g(3), buyer: g(4),
+              acc: g(5), pwd: g(6), item: g(7), note: g(8)});
+  });
+  return out;
+}
+async function fetchTabs() {
+  if (DEMO) return demoData();
+  const ranges = TABS.map(t => 'ranges=' + encodeURIComponent(t + '!A1:I3000')).join('&');
+  const j = await api('/values:batchGet?' + ranges);
+  let all = [];
+  (j.valueRanges || []).forEach((vr, i) => { all = all.concat(parseTab(TABS[i], vr.values)); });
+  return all;
+}
+async function loadAll() {
+  $('loading').style.display = '';
+  try {
+    rows = await fetchTabs();
+    sel.clear(); limit = 100;
+    $('app').style.display = '';
+    renderChips(); render();
+  } catch (e) { /* api() 已提示 */ }
+  $('loading').style.display = 'none';
+}
+// 寫入前重讀，確認每一列的帳號沒變、售出時還沒被別人賣掉
+async function writeRows(targets, build, opts) {
+  opts = opts || {};
+  const fresh = await fetchTabs();
+  const byKey = {}; fresh.forEach(r => byKey[keyOf(r)] = r);
+  const conflicts = [];
+  for (const t of targets) {
+    const f = byKey[keyOf(t)];
+    if (!f || f.acc !== t.acc) conflicts.push(t.item + '（資料已被更動）');
+    else if (opts.mustBeUnsold && (f.status || f.buyer)) conflicts.push(t.item + '（已被 ' + (f.buyer || '別人') + ' 拿走）');
+  }
+  if (conflicts.length) {
+    rows = fresh; sel.clear(); render();
+    toast('已取消，避免重複販售：' + conflicts.join('、'), 7000);
+    return false;
+  }
+  if (!DEMO) {
+    const data = targets.map(t => ({range: t.tab + '!B' + t.row + ':E' + t.row, values: [build(byKey[keyOf(t)])]}));
+    await api('/values:batchUpdate', {method: 'POST', body: {valueInputOption: 'USER_ENTERED', data}});
+  } else {
+    targets.forEach(t => { const v = build(t); t.status = v[0]; t.price = String(v[1]); t.pay = v[2]; t.buyer = v[3]; });
+  }
+  if (!DEMO) rows = await fetchTabs();
+  sel.clear(); render();
+  return true;
+}
+
+// ---------- 複製 ----------
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); }
+  catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); ta.remove();
+  }
+  toast(msg);
+}
+const copyBlock = r => r.item + '\n' + r.acc + '\n' + r.pwd;
+
+// ---------- 列表 ----------
+function filtered() {
+  const q = $('q').value.trim().toLowerCase();
+  return rows.filter(r =>
+    (fTab === '全部' || r.tab === fTab) &&
+    (fStatus === '全部' || stateOf(r) === fStatus) &&
+    (!q || [r.item, r.acc, r.pwd, r.buyer, r.note, r.tab].some(s => s.toLowerCase().includes(q))));
+}
+function renderChips() {
+  const mk = (el, vals, cur, set) => {
+    el.innerHTML = vals.map(v => '<button class="' + (v === cur ? ' on' : '') + '" data-v="' + esc(v) + '">' + esc(v) + '</button>').join('');
+    el.querySelectorAll('button').forEach(c => c.onclick = () => { set(c.dataset.v); limit = 100; renderChips(); render(); });
+  };
+  mk($('tabChips'), ['全部'].concat(TABS), fTab, v => fTab = v);
+  mk($('stChips'), ['全部', '未售出', '未結帳', '待定價', '已售出'], fStatus, v => fStatus = v);
+}
+function render() {
+  renderList(); renderStats(); renderSelbar();
+}
+function renderList() {
+  const list = filtered();
+  $('countLine').textContent = '共 ' + list.length + ' 筆' + (list.length > limit ? '，先顯示前 ' + limit + ' 筆' : '');
+  $('empty').style.display = list.length ? 'none' : '';
+  $('btnMore').style.display = list.length > limit ? '' : 'none';
+  $('list').innerHTML = list.slice(0, limit).map(r => {
+    const st = stateOf(r), k = keyOf(r);
+    return '<div class="card' + (sel.has(k) ? ' sel' : '') + '">' +
+      '<div class="row" style="align-items:flex-start">' +
+      '<input type="checkbox" class="chk" data-k="' + esc(k) + '"' + (sel.has(k) ? ' checked' : '') + '>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div class="ttl">' + esc(r.item || '(無項目名稱)') + ' <span class="badge ' + badge(st) + '">' + st + '</span></div>' +
+        (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
+        '<div class="meta">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) +
+        (num(r.price) ? ' · <span class="price">' + money(num(r.price)) + '</span>' : '') +
+        (r.buyer ? ' · 買家 ' + esc(r.buyer) : '') +
+        (r.pay ? ' · ' + esc(r.pay) : '') + '</div>' +
+      '</div></div>' +
+      '<div class="acts">' +
+        '<button class="small" data-act="copy" data-k="' + esc(k) + '">複製帳密</button>' +
+        (st === '未售出' ? '<button class="small pri" data-act="sell" data-k="' + esc(k) + '">售出</button>' : '') +
+        '<button class="small" data-act="edit" data-k="' + esc(k) + '">編輯</button>' +
+      '</div></div>';
+  }).join('');
+  $('list').querySelectorAll('.chk').forEach(c => c.onchange = () => {
+    c.checked ? sel.add(c.dataset.k) : sel.delete(c.dataset.k);
+    c.closest('.card').classList.toggle('sel', c.checked); renderSelbar();
+  });
+  $('list').querySelectorAll('[data-act]').forEach(b => b.onclick = () => {
+    const r = rows.find(x => keyOf(x) === b.dataset.k);
+    if (!r) return;
+    if (b.dataset.act === 'copy') copyText(copyBlock(r), '已複製：' + r.item);
+    else if (b.dataset.act === 'sell') openSell([r]);
+    else openEdit([r]);
+  });
+}
+$('q').oninput = () => { limit = 100; renderList(); };
+$('btnMore').onclick = () => { limit += 200; renderList(); };
+function selectedRows() { return rows.filter(r => sel.has(keyOf(r))); }
+function renderSelbar() {
+  $('selbar').style.display = sel.size ? '' : 'none';
+  $('selCount').textContent = '已選 ' + sel.size;
+}
+$('btnSelClear').onclick = () => { sel.clear(); render(); };
+$('btnSelCopy').onclick = () => {
+  const rs = selectedRows();
+  copyText(rs.map(copyBlock).join('\n\n'), '已複製 ' + rs.length + ' 筆帳密');
+};
+$('btnSelSell').onclick = () => openSell(selectedRows());
+$('btnSelEdit').onclick = () => openEdit(selectedRows());
+
+// ---------- 售出 / 編輯 ----------
+function openModal(html) { $('sheetBox').innerHTML = html; $('modal').style.display = 'flex'; }
+function closeModal() { $('modal').style.display = 'none'; }
+$('modal').onclick = e => { if (e.target === $('modal')) closeModal(); };
+
+function openSell(targets) {
+  const unsold = targets.filter(r => stateOf(r) === '未售出');
+  if (!unsold.length) { toast('選取的項目都已經售出了'); return; }
+  openModal(
+    '<h2>售出 ' + unsold.length + ' 筆</h2>' +
+    '<div class="mut">' + unsold.map(r => esc(r.item)).join('、') + '</div>' +
+    (targets.length > unsold.length ? '<div class="note">已售出的 ' + (targets.length - unsold.length) + ' 筆會自動略過</div>' : '') +
+    '<label>價格（每筆相同；不同價格請分開售出或用批次編輯）</label>' +
+    '<input class="inp" id="mPrice" type="number" inputmode="numeric" placeholder="例如 350">' +
+    '<label>買家（依你的 Google 帳號自動帶入）</label>' +
+    '<input class="inp" id="mBuyer" value="' + esc(myName()) + '">' +
+    '<label>付款方式（留空 = 未結帳，之後再補）</label>' +
+    '<input class="inp" id="mPay" placeholder="例如 8591 / LINE / 街口，留空未結帳">' +
+    '<div class="acts"><button class="small" id="mCancel">取消</button><button class="primary" id="mOk">確認售出並複製帳密</button></div>');
+  $('mCancel').onclick = closeModal;
+  $('mPrice').focus();
+  $('mOk').onclick = async () => {
+    const price = $('mPrice').value.trim(), buyer = $('mBuyer').value.trim(), pay = $('mPay').value.trim();
+    if (!buyer) { toast('買家不能空白'); return; }
+    $('mOk').disabled = true; $('mOk').textContent = '寫入中…';
+    try {
+      const ok = await writeRows(unsold, () => ['售出', price, pay, buyer], {mustBeUnsold: true});
+      if (ok) {
+        closeModal();
+        await copyText(unsold.map(copyBlock).join('\n\n'),
+          '售出完成，' + unsold.length + ' 筆帳密已複製' + (pay ? '' : '（未結帳 ' + money(num(price) * unsold.length) + '）'));
+      } else closeModal();
+    } catch (e) { $('mOk').disabled = false; $('mOk').textContent = '確認售出並複製帳密'; }
+  };
+}
+
+function openEdit(targets) {
+  if (!targets.length) return;
+  const single = targets.length === 1, r = targets[0];
+  openModal(
+    '<h2>' + (single ? '編輯：' + esc(r.item) : '批次編輯 ' + targets.length + ' 筆') + '</h2>' +
+    (single ? '' : '<div class="mut">留空的欄位不會變更；要清空請輸入「-」</div>') +
+    '<label>狀態</label><select class="inp" id="eStatus">' +
+      (single ? '' : '<option value="">不變更</option>') +
+      ['未售出', '售出', '贈送'].map(s => '<option' + (single && (r.status || '未售出') === s ? ' selected' : '') + '>' + s + '</option>').join('') +
+    '</select>' +
+    '<label>價格</label><input class="inp" id="ePrice" type="number" inputmode="numeric" value="' + (single ? esc(r.price) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
+    '<label>買家</label><input class="inp" id="eBuyer" value="' + (single ? esc(r.buyer) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
+    '<label>付款方式（填了代表已結帳）</label><input class="inp" id="ePay" value="' + (single ? esc(r.pay) : '') + '" placeholder="' + (single ? '留空 = 未結帳' : '不變更') + '">' +
+    '<div class="acts"><button class="small" id="mCancel">取消</button><button class="primary" id="mOk">儲存到試算表</button></div>');
+  $('mCancel').onclick = closeModal;
+  $('mOk').onclick = async () => {
+    const st = $('eStatus').value, price = $('ePrice').value.trim(),
+          buyer = $('eBuyer').value.trim(), pay = $('ePay').value.trim();
+    const pick = (v, old) => single ? v : (v === '' ? old : (v === '-' ? '' : v));
+    $('mOk').disabled = true; $('mOk').textContent = '寫入中…';
+    try {
+      const ok = await writeRows(targets, f => [
+        st === '' ? f.status : (st === '未售出' ? '' : st),
+        pick(price, f.price), pick(pay, f.pay), pick(buyer, f.buyer)]);
+      if (ok) { closeModal(); toast('已同步到試算表'); } else closeModal();
+    } catch (e) { $('mOk').disabled = false; $('mOk').textContent = '儲存到試算表'; }
+  };
+}
+
+// ---------- 統計 ----------
+function renderStats() {
+  const byBuyer = {};
+  rows.forEach(r => {
+    const st = stateOf(r);
+    if (!r.buyer) return;
+    const b = byBuyer[r.buyer] = byBuyer[r.buyer] || {unpaidN: 0, unpaidAmt: 0, pendN: 0, soldAmt: 0, soldN: 0};
+    if (st === '未結帳') { b.unpaidN++; b.unpaidAmt += num(r.price); }
+    if (st === '待定價') b.pendN++;
+    if (num(r.price) > 0) { b.soldN++; b.soldAmt += num(r.price); }
+  });
+  const people = Object.entries(byBuyer).sort((a, b) => b[1].unpaidAmt - a[1].unpaidAmt);
+  const totUnpaid = people.reduce((s, [, b]) => s + b.unpaidAmt, 0);
+  const totUnpaidN = people.reduce((s, [, b]) => s + b.unpaidN, 0);
+  const inv = TABS.map(t => {
+    const rs = rows.filter(r => r.tab === t);
+    return {t, unsold: rs.filter(r => stateOf(r) === '未售出').length, total: rs.length,
+            amt: rs.reduce((s, r) => s + num(r.price), 0)};
+  });
+  $('viewStats').innerHTML =
+    '<div class="card"><div class="mut">目前未結帳總額（' + totUnpaidN + ' 筆）</div>' +
+    '<div class="big" style="color:var(--amb)">' + money(totUnpaid) + '</div>' +
+    (people.filter(([, b]) => b.unpaidN || b.pendN).map(([name, b]) =>
+      '<div class="stat"><span><b>' + esc(name) + '</b>' +
+      (b.pendN ? ' <span class="badge b-pending">待定價 ' + b.pendN + ' 筆</span>' : '') + '</span>' +
+      '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
+      || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
+    '<div class="mut" style="margin-top:8px">結帳後到列表搜尋買家，勾選後用「批次編輯」填付款方式即可結清。</div></div>' +
+    '<div class="card"><div class="ttl" style="margin-bottom:6px">庫存與售出</div>' +
+    inv.map(x => '<div class="stat"><span>' + esc(x.t) + '</span><span>未售出 <b>' + x.unsold + '</b> / ' + x.total + ' · 已售金額 ' + money(x.amt) + '</span></div>').join('') +
+    '</div>' +
+    '<div class="card"><div class="ttl" style="margin-bottom:6px">每人售出總額</div>' +
+    (people.filter(([, b]) => b.soldN).sort((a, b) => b[1].soldAmt - a[1].soldAmt)
+      .map(([name, b]) => '<div class="stat"><span>' + esc(name) + '</span><span>' + b.soldN + ' 筆 · ' + money(b.soldAmt) + '</span></div>').join('')
+      || '<div class="mut">尚無售出紀錄</div>') + '</div>';
+}
+$('tabList').onclick = () => switchView(true);
+$('tabStats').onclick = () => switchView(false);
+function switchView(list) {
+  $('viewList').style.display = list ? '' : 'none';
+  $('viewStats').style.display = list ? 'none' : '';
+  $('tabList').classList.toggle('on', list);
+  $('tabStats').classList.toggle('on', !list);
+  if (!list) renderStats();
+}
+
+// ---------- 示範模式（?demo=1，假資料，不連試算表） ----------
+function demoData() {
+  const mk = (tab, row, status, price, pay, buyer, item, note) =>
+    ({tab, row, status, price, pay, buyer, acc: 'demoacc' + row, pwd: 'Demo-' + row, item, note: note || ''});
+  return [
+    mk('皮卡丘', 2, '', '', '', '', '柏林色背皮*1'),
+    mk('皮卡丘', 3, '', '', '', '', '宮崎市背卡色皮母', '沒星砂'),
+    mk('皮卡丘', 4, '售出', '350', '', '學霸', '科隆色背皮*1'),
+    mk('色背神獸/異獸', 2, '', '', '', '', '樂園色背閃電鳥', '不單賣'),
+    mk('色背神獸/異獸', 3, '售出', '', '', '學霸', '色背固拉多'),
+    mk('色背神獸/異獸', 4, '售出', '500', '8591', '銘叡', '色背烈空坐'),
+    mk('雜怪', 2, '', '', '', '', '極巨化色背敲音猴'),
+    mk('雜怪', 3, '售出', '400', '', '銘叡', '異色極巨壺壺'),
+    mk('雜怪', 4, '售出', '400', '', '學霸', '色裝扮快龍')
+  ];
+}
+if (DEMO) {
+  me = {email: 'demo@example.com', name: '銘叡'};
+  $('who').textContent = '示範模式（假資料，不會寫入試算表）';
+  $('btnAuth').style.display = 'none';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = '';
+  loadAll();
+} else initAuth();
+
+// ---------- 主題（跟記事本 / 韭菜紀錄共用同一套主題檔） ----------
+const THEMES = [
+  {id: 'cabin', name: '暮色小木屋', bar: '#35477e'},
+  {id: 'dusk', name: '暮色天空', bar: '#3c5294'},
+  {id: 'starry', name: '星夜螢火', bar: '#101a3a'},
+  {id: 'sakura', name: '櫻花野餐', bar: '#7a5a86'},
+  {id: 'aurora', name: '極光晨霧', bar: '#80cbb8'},
+  {id: 'meadow', name: '晴天草原', bar: '#2e6da8'},
+  {id: 'gallery', name: '夜幕畫廊', bar: '#0f1011'},
+  {id: 'dark', name: '深色模式', bar: '#0b0b0b'},
+  {id: 'light', name: '淺色模式', bar: '#f6f5f4'}
+];
+function applyTheme(id, silent) {
+  const t = THEMES.find(x => x.id === id) || THEMES[0];
+  $('theme-css').href = 'theme-' + t.id + '.css';
+  document.querySelector('meta[name=theme-color]').setAttribute('content', t.bar);
+  localStorage.setItem('ptcTheme', t.id);
+  if (!silent) toast('主題：' + t.name);
+}
+applyTheme(localStorage.getItem('ptcTheme') || 'cabin', true);
+$('btnTheme').onclick = () => {
+  const cur = THEMES.findIndex(t => t.id === (localStorage.getItem('ptcTheme') || 'cabin'));
+  applyTheme(THEMES[(cur + 1) % THEMES.length].id);
+};
+
+// ---------- 液態玻璃（跟記事本 / 韭菜紀錄共用 lg.js） ----------
+(function () {
+  if (!(window.LG && LG.ok)) return;
+  const SEG = '.seg, .chips';
+  const GSEL = 'button.small, button.primary';
+  const GSKIP = '.seg, .chips, #selbar';
+  const st = document.createElement('style');
+  st.textContent = 'button[data-glass-host]{border-radius:999px!important}' +
+    '[data-lg-seg]>button{position:relative;isolation:isolate}' +
+    '[data-lg-seg]>button.on{background:transparent!important;box-shadow:none!important;border-color:transparent!important}' +
+    '[data-lg-seg]>button>.lg-hl{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;background:var(--lg-on)}' +
+    '[data-lg-seg][data-glass-moving]>button>.lg-hl{opacity:0}[data-lg-seg]>.gthumb,[data-lg-seg]>.glide-lens{display:none!important}';
+  document.head.appendChild(st);
+  const vis = c => c && c !== 'transparent' && !/rgba\(.*,\s*0\)$/.test(c);
+  function okBtn(b) {
+    if (!b.matches(GSEL) || b.closest(GSKIP)) return false;
+    const cs = getComputedStyle(b), R = b.getBoundingClientRect();
+    if (!R.width) return LG.has(b);
+    const rad = parseFloat(cs.borderTopLeftRadius) || 0;
+    return (vis(cs.backgroundColor) || b.hasAttribute('data-glass-ready')) &&
+           rad < Math.min(R.height, R.width) / 2 - 1;
+  }
+  function segVal(box) {
+    const bs = [...box.children].filter(b => b.tagName === 'BUTTON');
+    const i = bs.findIndex(b => b.classList.contains('on'));
+    return i < 0 ? null : i + ':' + bs.length;
+  }
+  function seg(box) {
+    if (box.scrollWidth > box.clientWidth + 1) {
+      if (box.hasAttribute('data-lg-seg')) {
+        LG.detach(box); box.removeAttribute('data-lg-seg'); box.removeAttribute('data-glass-host');
+        box.querySelectorAll(':scope > button > .lg-hl').forEach(h => h.remove());
+      }
+      return;
+    }
+    if (!box.hasAttribute('data-lg-seg')) {
+      const on = box.querySelector(':scope > button.on');
+      const c = on ? getComputedStyle(on).backgroundColor : '';
+      box.style.setProperty('--lg-on', vis(c) ? c : 'rgba(127,127,127,.25)');
+      box.setAttribute('data-lg-seg', ''); box.setAttribute('data-glass-host', '');
+      if (!box.getAttribute('role')) box.setAttribute('role', 'radiogroup');
+    }
+    [...box.children].forEach(b => {
+      if (b.tagName !== 'BUTTON') return;
+      const on = b.classList.contains('on');
+      if (b.getAttribute('role') !== 'radio') b.setAttribute('role', 'radio');
+      if (b.getAttribute('aria-checked') !== String(on)) b.setAttribute('aria-checked', String(on));
+      const hl = b.querySelector(':scope > .lg-hl');
+      if (on && !hl) {
+        const s = document.createElement('span');
+        s.className = 'lg-hl'; s.setAttribute('data-glass-highlight', ''); s.setAttribute('aria-hidden', 'true');
+        b.prepend(s);
+      } else if (!on && hl) hl.remove();
+    });
+    LG.attach(box, 'seg', segVal(box));
+  }
+  function btn(b) {
+    if (okBtn(b)) { if (!b.hasAttribute('data-glass-host')) b.setAttribute('data-glass-host', ''); LG.attach(b, 'btn'); }
+  }
+  function scan(root) {
+    if (root.nodeType !== 1) return;
+    if (root.matches(SEG)) seg(root);
+    else if (root.querySelectorAll) root.querySelectorAll(SEG).forEach(seg);
+    if (root.matches(GSEL)) btn(root);
+    if (root.querySelectorAll) root.querySelectorAll(GSEL).forEach(btn);
+    if (root.matches('label.search')) searchGlass(root);
+    else if (root.querySelectorAll) root.querySelectorAll('label.search').forEach(searchGlass);
+  }
+  function searchGlass(anchor) {
+    if (!anchor._lgp || !anchor._lgp.alive()) anchor._lgp = LG.popup(anchor);
+    return anchor._lgp;
+  }
+  const q = new Set(); let raf = 0;
+  const flush = () => { raf = 0; q.forEach(scan); q.clear(); LG.prune(); };
+  const add = n => { q.add(n); if (!raf) raf = requestAnimationFrame(flush); };
+  new MutationObserver(ms => {
+    for (const m of ms) {
+      const t = m.target;
+      if (!t.closest || t.closest('.gthumb, .gmirror')) continue;
+      if (m.type === 'childList') {
+        if (t.hasAttribute && t.hasAttribute('data-lg-wrap')) continue;
+        for (const nd of m.addedNodes)
+          if (nd.nodeType === 1 && !nd.hasAttribute('data-lg-wrap') && !(nd.classList && nd.classList.contains('lg-hl'))) add(nd);
+        const box = t.closest(SEG); if (box && m.removedNodes.length) add(box);
+        if (LG.has(t)) add(t);
+      } else if (t.tagName === 'BUTTON') {
+        const box = t.parentElement && t.parentElement.matches(SEG) ? t.parentElement : null;
+        add(box || t);
+      }
+    }
+  }).observe(document.body, {subtree: true, childList: true, attributes: true, attributeFilter: ['class']});
+  const all = () => add(document.body);
+  if (document.readyState === 'loading') addEventListener('DOMContentLoaded', all); else all();
+  addEventListener('load', all);
+})();
+</script>
+</body>
+</html>
