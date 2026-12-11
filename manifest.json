@@ -1,0 +1,1 @@
+{"name": "PTC 簡帳控制台", "short_name": "PTC控制台", "start_url": ".", "display": "standalone", "background_color": "#0f1011", "theme_color": "#0f1011", "icons": [{"src": "icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any"}]}
