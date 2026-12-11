@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PTC 簡帳控制台</title>
-<meta name="theme-color" content="#35477e">
-<link rel="stylesheet" id="theme-css" href="theme-cabin.css">
+<meta name="theme-color" content="#0f1011">
+<link rel="stylesheet" id="theme-css" href="theme-gallery.css">
 <script src="lg.js?v=2.3.1"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -61,7 +61,39 @@ button:disabled{opacity:.45}
 .big{font-size:38px;font-weight:700;letter-spacing:-.03em}
 .mut{color:var(--mut);font-size:13px}
 .center{text-align:center;padding:36px 10px;color:var(--mut)}
-@media(min-width:700px){#list{display:grid;grid-template-columns:1fr 1fr;gap:12px}#list .card{margin-bottom:0}}
+@media(min-width:700px) and (max-width:1023px){#list{display:grid;grid-template-columns:1fr 1fr;gap:12px}#list .card{margin-bottom:0}}
+/* 淺色模式修正 */
+body[data-theme="light"] .badge{color:#1d2630}
+body[data-theme="light"] .b-unsold{background:rgba(46,160,90,.18)}
+body[data-theme="light"] .b-sold{background:rgba(0,0,0,.08)}
+body[data-theme="light"] .b-unpaid{background:rgba(217,150,20,.22)}
+body[data-theme="light"] .b-pending{background:rgba(150,90,220,.18)}
+body[data-theme="light"] .sheet .panel{background:#fff;color:#1d2630}
+body[data-theme="light"] .toast{background:rgba(29,38,48,.94)}
+body[data-theme="light"] #selbar{color:#fff}
+/* 電腦版 */
+@media(min-width:1024px){
+  body{padding:0}
+  header{position:fixed;left:0;top:0;bottom:0;width:264px;max-width:none;margin:0;padding:28px 20px;border-right:1px solid var(--line);display:flex;flex-direction:column}
+  header .row{flex-direction:column;align-items:stretch;gap:10px}
+  header h1{font-size:24px}
+  header .sp{display:none}
+  header button{width:100%;height:42px}
+  main{max-width:1280px;margin:0 0 0 264px;padding:28px 32px 130px}
+  .seg{max-width:420px}
+  .search{max-width:560px}
+  #list{grid-template-columns:repeat(2,1fr);gap:14px}
+  #viewStats{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+  #viewStats .card{margin-bottom:0}
+  #viewStats .card:first-child{grid-column:1/-1}
+  .sheet{align-items:center}
+  .sheet .panel{border-radius:24px;margin:20px}
+  #selbar{left:calc(264px + max(16px,(100vw - 264px - 900px)/2));right:max(16px,calc((100vw - 264px - 900px)/2))}
+  .card:hover{transform:translateY(-1px)}
+  .card{transition:transform .15s}
+}
+@media(min-width:1500px){#list{grid-template-columns:repeat(3,1fr)}}
+
 </style>
 </head>
 <body>
@@ -486,26 +518,19 @@ if (DEMO) {
 
 // ---------- 主題（跟記事本 / 韭菜紀錄共用同一套主題檔） ----------
 const THEMES = [
-  {id: 'cabin', name: '暮色小木屋', bar: '#35477e'},
-  {id: 'dusk', name: '暮色天空', bar: '#3c5294'},
-  {id: 'starry', name: '星夜螢火', bar: '#101a3a'},
-  {id: 'sakura', name: '櫻花野餐', bar: '#7a5a86'},
-  {id: 'aurora', name: '極光晨霧', bar: '#80cbb8'},
-  {id: 'meadow', name: '晴天草原', bar: '#2e6da8'},
   {id: 'gallery', name: '夜幕畫廊', bar: '#0f1011'},
-  {id: 'dark', name: '深色模式', bar: '#0b0b0b'},
   {id: 'light', name: '淺色模式', bar: '#f6f5f4'}
 ];
 function applyTheme(id, silent) {
   const t = THEMES.find(x => x.id === id) || THEMES[0];
   $('theme-css').href = 'theme-' + t.id + '.css';
   document.querySelector('meta[name=theme-color]').setAttribute('content', t.bar);
-  localStorage.setItem('ptcTheme', t.id);
+  localStorage.setItem('ptcTheme', t.id); document.body.dataset.theme = t.id;
   if (!silent) toast('主題：' + t.name);
 }
-applyTheme(localStorage.getItem('ptcTheme') || 'cabin', true);
+applyTheme(localStorage.getItem('ptcTheme') || 'gallery', true);
 $('btnTheme').onclick = () => {
-  const cur = THEMES.findIndex(t => t.id === (localStorage.getItem('ptcTheme') || 'cabin'));
+  const cur = THEMES.findIndex(t => t.id === (localStorage.getItem('ptcTheme') || 'gallery'));
   applyTheme(THEMES[(cur + 1) % THEMES.length].id);
 };
 
