@@ -111,7 +111,7 @@ body[data-theme="light"] #selbar{color:#fff}
 <body>
 <header>
   <div class="row">
-    <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div></div>
+    <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div><div class="sub" id="ver"></div></div>
     <div class="sp"></div>
     <button id="btnTheme" class="small">主題</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
@@ -161,6 +161,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
+const VERSION = '1.1.0';
 const CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';
 const TABS = ['皮卡丘', '色背神獸/異獸', '雜怪'];
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -618,6 +619,16 @@ if (DEMO) {
   $('btnName').style.display = ''; $('btnRefresh').style.display = '';
   loadAll();
 } else initAuth();
+$('ver').textContent = 'v' + VERSION;
+fetch('version.json?t=' + Date.now()).then(r => r.json()).then(j => {
+  if (j.version && j.version !== VERSION) {
+    const b = document.createElement('button');
+    b.className = 'small pri'; b.textContent = '有新版 v' + j.version + '，點此更新';
+    b.style.marginTop = '8px';
+    b.onclick = () => location.reload();
+    document.querySelector('header .row').appendChild(b);
+  }
+}).catch(() => {});
 
 // ---------- 主題（跟記事本 / 韭菜紀錄共用同一套主題檔） ----------
 const THEMES = [
