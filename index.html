@@ -124,7 +124,7 @@ body[data-theme="light"] #selbar{color:#fff}
       <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目 / 帳號 / 密碼 / 買家…"></label>
       <div class="chips" id="tabChips"></div>
       <div class="chips" id="stChips"></div>
-      <div class="mut" id="countLine" style="margin-bottom:8px"></div>
+      <div class="row" style="margin-bottom:8px"><div class="mut" id="countLine"></div><button class="small" id="btnSelAll">全選目前結果</button></div>
       <div id="list"></div>
       <div class="center" id="empty" style="display:none">沒有符合的項目</div>
       <div class="acts"><button class="small" id="btnMore" style="display:none">顯示更多</button></div>
@@ -332,6 +332,7 @@ function render() {
 }
 function renderList() {
   const list = filtered();
+  $('btnSelAll').textContent = (list.length && list.every(r => sel.has(keyOf(r)))) ? '取消全選' : '全選目前結果';
   $('countLine').textContent = '共 ' + list.length + ' 筆' + (list.length > limit ? '，先顯示前 ' + limit + ' 筆' : '');
   $('empty').style.display = list.length ? 'none' : '';
   $('btnMore').style.display = list.length > limit ? '' : 'none';
@@ -373,6 +374,13 @@ function renderSelbar() {
   $('selbar').style.display = sel.size ? '' : 'none';
   $('selCount').textContent = '已選 ' + sel.size;
 }
+$('btnSelAll').onclick = () => {
+  const list = filtered();
+  const allOn = list.length && list.every(r => sel.has(keyOf(r)));
+  list.forEach(r => allOn ? sel.delete(keyOf(r)) : sel.add(keyOf(r)));
+  render();
+  toast(allOn ? '已取消全選' : '已全選 ' + list.length + ' 筆，點下方「複製全部」');
+};
 $('btnSelClear').onclick = () => { sel.clear(); render(); };
 $('btnSelCopy').onclick = () => {
   const rs = selectedRows();
