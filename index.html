@@ -53,6 +53,14 @@ header h1, header .sub{text-align:left}
 }
 body[data-theme="light"] header{background:#fff}
 @media(min-width:1024px){body[data-theme="light"] header{background:transparent}}
+header .row{gap:2px}
+header button.small{border:0;background:transparent;border-radius:14px;height:52px;font-size:16px;font-weight:500;text-align:left;padding:0 12px;display:flex;align-items:center;gap:14px;width:100%}
+header button.small:active,header button.small:hover{background:rgba(127,127,127,.16)}
+header button.small svg{color:#8FB8F0;flex:none}
+header button.small.pri{background:transparent;color:var(--tx)}
+#sheetBtn{border:0;background:rgba(127,127,127,.14);border-radius:14px;height:52px;font-size:16px;font-weight:600;text-align:left;padding:0 14px;display:flex;align-items:center;gap:10px;width:100%;color:var(--tx)}
+#sheetBtn .chev{margin-left:auto;color:var(--mut)}
+header .who-sep{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:10px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -165,7 +173,7 @@ body[data-theme="light"] #selbar{color:#fff}
   <div class="row">
     <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div><div class="sub" id="ver"></div></div>
     <div class="sp"></div>
-    <select id="sheetSel" class="inp" style="display:none;height:42px"></select>
+    <div class="paywrap" id="sheetWrap" style="display:none"><button id="sheetBtn"><span id="sheetBtnLabel">全部試算表</span><span class="chev">▾</span></button></div>
     <button id="btnRefresh" class="small" style="display:none">重新整理</button>
     <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
@@ -222,7 +230,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.8.1';
+const VERSION = '1.9.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -330,8 +338,8 @@ async function onSignedIn() {
     return;
   }
   $('who').textContent = myName() + '（' + me.email + '）';
-  $('btnAuth').textContent = '切換帳號';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = ''; $('btnLogout').style.display = '';
+  { const sp = $('btnAuth').querySelector('span'); if (sp) sp.textContent = '切換帳號'; else $('btnAuth').textContent = '切換帳號'; }
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetWrap').style.display = ''; $('btnLogout').style.display = '';
   if (!sheets.length) { $('setup').style.display = ''; return; }
   renderSheetSel();
   loadAll();
@@ -348,13 +356,15 @@ $('btnSetup').onclick = () => {
   $('setup').style.display = 'none'; loadAll();
 };
 function renderSheetSel() {
-  const sel = $('sheetSel');
-  sel.innerHTML = '<option value="all">全部試算表（' + sheets.length + ' 份）</option>' +
-    sheets.map(x => '<option value="' + esc(x.id) + '">' + esc(x.name) + '</option>').join('');
-  sel.value = sheets.some(x => x.id === sheetSel) ? sheetSel : 'all';
-  sheetSel = sel.value;
+  const cur = sheets.find(x => x.id === sheetSel);
+  $('sheetBtnLabel').textContent = cur ? cur.name : '全部試算表（' + sheets.length + ' 份）';
 }
-$('sheetSel').onchange = () => { sheetSel = $('sheetSel').value; saveSheets(); sel.clear(); loadAll(); };
+$('sheetBtn').onclick = () => {
+  openPopMenu($('sheetWrap'),
+    [{label: '全部試算表（' + sheets.length + ' 份）', value: 'all'}]
+      .concat(sheets.map(x => ({label: x.name, value: x.id}))),
+    v => { sheetSel = v; saveSheets(); renderSheetSel(); sel.clear(); loadAll(); });
+};
 $('btnSheets').onclick = () => {
   openModal(
     '<h2>試算表設定</h2>' +
@@ -389,11 +399,24 @@ $('btnLogout').onclick = () => {
   }
   token = null; me = null; rows = []; sel.clear();
   localStorage.removeItem('ptcTok'); localStorage.removeItem('ptcMe'); localStorage.setItem('ptcLoggedOut', '1');
-  ['btnName','btnRefresh','btnAuto','btnSheets','btnLogout','sheetSel'].forEach(id => $(id).style.display = 'none');
+  ['btnName','btnRefresh','btnAuto','btnSheets','btnLogout','sheetWrap'].forEach(id => $(id).style.display = 'none');
   $('app').style.display = 'none';
   $('auth').style.display = '';
   toast('已登出');
 };
+const DRAWER_ICONS = {
+  btnRefresh: '<path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5"/>',
+  btnAuto: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  btnName: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  btnSheets: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/>',
+  btnTheme: '<circle cx="13.5" cy="6.5" r="1.3"/><circle cx="17.5" cy="10.5" r="1.3"/><circle cx="8.5" cy="7.5" r="1.3"/><circle cx="6.5" cy="12.5" r="1.3"/><path d="M12 2a10 10 0 0 0 0 20c1.1 0 2-.9 2-2 0-.5-.2-1-.5-1.3-.3-.4-.5-.8-.5-1.3 0-1.1.9-2 2-2h2.4A5.6 5.6 0 0 0 22 9.8C22 5.5 17.5 2 12 2z"/>',
+  btnAuth: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+  btnLogout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/>'
+};
+Object.entries(DRAWER_ICONS).forEach(([id, path]) => {
+  const b = $(id);
+  if (b) b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg><span>' + b.innerHTML + '</span>';
+});
 const closeDrawer = () => { document.querySelector('header').classList.remove('open'); $('drawerBg').classList.remove('show'); };
 $('btnMenu').onclick = () => { document.querySelector('header').classList.add('open'); $('drawerBg').classList.add('show'); };
 $('drawerBg').onclick = closeDrawer;
@@ -403,7 +426,7 @@ document.querySelectorAll('header button').forEach(b => {
 $('btnRefresh').onclick = () => loadAll();
 let autoOn = localStorage.getItem('ptcAuto') !== '0', autoBusy = false, lastHash = '';
 let autoCount = 3;
-function autoLabel() { $('btnAuto').textContent = autoOn ? '自動刷新：' + autoCount + ' 秒' : '自動刷新：關'; }
+function autoLabel() { const sp = $('btnAuto').querySelector('span'); const t = autoOn ? '自動刷新：' + autoCount + ' 秒' : '自動刷新：關'; if (sp) sp.textContent = t; else $('btnAuto').textContent = t; }
 $('btnAuto').onclick = () => {
   autoOn = !autoOn;
   localStorage.setItem('ptcAuto', autoOn ? '1' : '0');
@@ -817,6 +840,20 @@ async function reserveRow(r, on) {
     if (ok) toast(on ? '已保留：' + r.item + '（其他人暫時不能複製或售出）' : '已取消保留：' + r.item);
   } catch (e) { /* api 已提示 */ }
 }
+function openPopMenu(wrap, items, onPick) {
+  const old = wrap.querySelector('.paymenu');
+  if (old) { old.remove(); return; }
+  const menu = document.createElement('div');
+  menu.className = 'paymenu';
+  menu.innerHTML = items.map((it, i) =>
+    '<button type="button" data-i="' + i + '"><span style="flex:1">' + esc(it.label) + '</span>' +
+    (it.sub ? '<span class="mut">' + esc(it.sub) + '</span>' : '') + '</button>').join('');
+  wrap.appendChild(menu);
+  menu.querySelectorAll('[data-i]').forEach(b => b.onclick = () => { menu.remove(); onPick(items[+b.dataset.i].value); });
+  setTimeout(() => document.addEventListener('click', function h(e) {
+    if (!wrap.contains(e.target)) { menu.remove(); document.removeEventListener('click', h); }
+  }), 10);
+}
 function attachPayPicker(input) {
   if (!input || input.dataset.paypick) return;
   input.dataset.paypick = '1';
@@ -882,15 +919,16 @@ function openEdit(targets) {
   openModal(
     '<h2>' + (single ? '編輯：' + esc(r.item) : '批次編輯 ' + targets.length + ' 筆') + '</h2>' +
     (single ? '' : '<div class="mut">留空的欄位不會變更；要清空請輸入「-」</div>') +
-    '<label>狀態</label><select class="inp" id="eStatus">' +
-      (single ? '' : '<option value="">不變更</option>') +
-      ['未售出', '售出', '贈送'].map(s => '<option' + (single && (r.status || '未售出') === s ? ' selected' : '') + '>' + s + '</option>').join('') +
-    '</select>' +
+    '<label>狀態</label><div class="paywrap"><label class="search" style="margin:0"><span>▾</span><input id="eStatus" readonly value="' +
+      (single ? esc(r.status || '未售出') : '') + '" placeholder="點選狀態（不變更）"></label></div>' +
     '<label>價格</label><input class="inp" id="ePrice" type="number" inputmode="numeric" value="' + (single ? esc(r.price) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
     '<label>買家</label><input class="inp" id="eBuyer" value="' + (single ? esc(r.buyer) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
      '<label>付款方式（填了代表已結帳）</label><div class="paywrap"><label class="search" style="margin:0"><span>⌕</span><input id="ePay" value="' + (single ? esc(r.pay) : '') + '" placeholder="' + (single ? '點選付款方式，留空 = 未結帳' : '點選付款方式，不變更') + '"></label></div>' +
     '<div class="acts"><button class="small" id="mCancel">取消</button><button class="primary" id="mOk">儲存到試算表</button></div>');
   attachPayPicker($('ePay'));
+  $('eStatus').onclick = () => openPopMenu($('eStatus').closest('.paywrap'),
+    (single ? [] : [{label: '不變更', value: ''}]).concat(['未售出', '售出', '贈送'].map(v => ({label: v, value: v}))),
+    v => { $('eStatus').value = v; });
   $('mCancel').onclick = closeModal;
   $('mOk').onclick = async () => {
     const st = $('eStatus').value, price = $('ePrice').value.trim(),
@@ -1106,7 +1144,7 @@ if (DEMO) {
   me = {email: 'demo@example.com', name: '銘叡'};
   $('who').textContent = '示範模式（假資料，不會寫入試算表）';
   $('btnAuth').style.display = 'none';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetSel').style.display = ''; $('btnLogout').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = ''; $('btnSheets').style.display = ''; $('sheetWrap').style.display = ''; $('btnLogout').style.display = '';
   loadAll();
 } else initAuth();
 $('ver').textContent = 'v' + VERSION;
@@ -1134,8 +1172,15 @@ function applyTheme(id, silent) {
 }
 applyTheme(localStorage.getItem('ptcTheme') || 'gallery', true);
 $('btnTheme').onclick = () => {
-  const cur = THEMES.findIndex(t => t.id === (localStorage.getItem('ptcTheme') || 'gallery'));
-  applyTheme(THEMES[(cur + 1) % THEMES.length].id);
+  let wrap = $('btnTheme').closest('.paywrap');
+  if (!wrap) {
+    wrap = document.createElement('div'); wrap.className = 'paywrap';
+    $('btnTheme').parentNode.insertBefore(wrap, $('btnTheme'));
+    wrap.appendChild($('btnTheme'));
+  }
+  openPopMenu(wrap, THEMES.map(t => ({label: t.name, value: t.id,
+    sub: t.id === (localStorage.getItem('ptcTheme') || 'gallery') ? '使用中' : ''})),
+    v => applyTheme(v));
 };
 
 // ---------- 液態玻璃（跟記事本 / 韭菜紀錄共用 lg.js） ----------
