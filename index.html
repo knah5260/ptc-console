@@ -6,6 +6,11 @@
 <title>PTC 簡帳控制台</title>
 <meta name="theme-color" content="#0f1011">
 <script src="lg.js?v=2.3.1"></script>
+<style>
+/* 選中狀態：主題強調色實心底，確保一眼看得出 */
+body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#00b3dd!important;border-color:#00b3dd!important;color:#03222b!important;font-weight:700}
+body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#0075de!important;border-color:#0075de!important;color:#fff!important;font-weight:700}
+</style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
 :root{--bg:#000;--card:#171A20;--card2:#1F232B;--line:#262A32;--bd:#23272F;--tx:#F2F3F5;--mut:#A3A9B2;--dim:#6B717B;--acc:#F59A4A}
@@ -161,7 +166,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -681,7 +686,7 @@ $('btnTheme').onclick = () => {
 // ---------- 液態玻璃（跟記事本 / 韭菜紀錄共用 lg.js） ----------
 (function () {
   if (!(window.LG && LG.ok)) return;
-  const SEG = '.seg, .chips';
+  const SEG = '.seg';
   const GSEL = 'button.small, button.primary';
   const GSKIP = '.seg, .chips, #selbar';
   const st = document.createElement('style');
