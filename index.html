@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PTC 簡帳控制台</title>
 <meta name="theme-color" content="#0f1011">
-<link rel="stylesheet" id="theme-css" href="theme-gallery.css">
 <script src="lg.js?v=2.3.1"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -97,7 +96,17 @@ body[data-theme="light"] #selbar{color:#fff}
 }
 @media(min-width:1500px){#list{grid-template-columns:repeat(3,1fr)}}
 
+.pick{position:absolute;z-index:60;width:320px;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--bd);border-radius:18px;box-shadow:0 14px 34px rgba(0,0,0,.45);padding:4px;display:flex;flex-direction:column}
+.pick-l{display:flex;flex-direction:column;max-height:min(360px,50vh);overflow-y:auto;border-radius:14px}
+.pick.lgpick{background:transparent;border-color:transparent;box-shadow:none;max-width:none;border-radius:22px;padding:6px}
+.pick.lgpick button{border-radius:16px}
+.pick-h{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 2px;font-size:12px;color:var(--mut)}
+.pick .pick-x{height:28px;padding:0 8px;font-size:12px;color:var(--acc);flex:none;border:0;background:transparent}
+.pick button{display:flex;align-items:center;gap:10px;height:44px;border:0;background:transparent;color:var(--tx);font-size:15px;padding:0 10px;border-radius:12px;text-align:left}
+.pick button:active{background:rgba(127,127,127,.18)}
+.pick .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
+<link rel="stylesheet" id="theme-css" href="theme-gallery.css">
 </head>
 <body>
 <header>
@@ -124,7 +133,7 @@ body[data-theme="light"] #selbar{color:#fff}
       <button id="tabStats">統計 / 未結帳</button>
     </div>
     <div id="viewList">
-      <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目 / 帳號 / 密碼 / 買家…"></label>
+      <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目 / 帳號 / 密碼 / 買家（& 交集、, 聯集）"></label>
       <div class="chips" id="tabChips"></div>
       <div class="chips" id="stChips"></div>
       <div class="row" style="margin-bottom:8px"><div class="mut" id="countLine"></div><button class="small" id="btnSelAll">全選目前結果</button></div>
@@ -315,12 +324,21 @@ async function copyText(text, msg) {
 const copyBlock = r => r.item + '\n' + r.acc + '\n' + r.pwd;
 
 // ---------- 列表 ----------
+function matchQuery(r, q) {
+  if (!q) return true;
+  const hay = [r.item, r.acc, r.pwd, r.buyer, r.note, r.tab].join(' ').toLowerCase();
+  // , = 聯集（任一組符合），& = 交集（組內每個詞都要符合）
+  return q.split(/[,，]/).some(group => {
+    const terms = group.split(/[&＆]/).map(t => t.trim()).filter(Boolean);
+    return terms.length && terms.every(t => hay.includes(t));
+  });
+}
 function filtered() {
   const q = $('q').value.trim().toLowerCase();
   return rows.filter(r =>
     (fTab === '全部' || r.tab === fTab) &&
     (fStatus === '全部' || stateOf(r) === fStatus) &&
-    (!q || [r.item, r.acc, r.pwd, r.buyer, r.note, r.tab].some(s => s.toLowerCase().includes(q))));
+    matchQuery(r, q));
 }
 function renderChips() {
   const mk = (el, vals, cur, set) => {
@@ -391,7 +409,58 @@ function renderList() {
     else openEdit([r]);
   });
 }
-$('q').oninput = () => { limit = 100; renderList(); };
+$('q').oninput = () => { limit = 100; renderList(); searchRecent(); };
+const RQK = 'ptcRecentQ';
+const CLOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex-shrink:0;opacity:.6"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+function recentGet() { try { return JSON.parse(localStorage.getItem(RQK) || '[]'); } catch (e) { return []; } }
+function recentAdd(v) { v = String(v || '').trim(); if (!v) return; const a = recentGet().filter(x => x !== v); a.unshift(v); try { localStorage.setItem(RQK, JSON.stringify(a.slice(0, 8))); } catch (e) {} }
+let pickEl = null;
+function closePick() { if (!pickEl) return; const el = pickEl; pickEl = null; if (el._lg) el._lg.close(); else el.remove(); }
+function searchGlassOf(anchor) {
+  if (!(window.LG && LG.ok) || !anchor) return null;
+  if (!anchor._lgp || !anchor._lgp.alive()) anchor._lgp = LG.popup(anchor);
+  return anchor._lgp;
+}
+function searchRecent() {
+  const q = $('q');
+  if (document.activeElement !== q || q.value.trim()) { if (pickEl) closePick(); return; }
+  const a = recentGet();
+  if (!a.length) { if (pickEl) closePick(); return; }
+  const anchor = q.closest('label.search'), g = searchGlassOf(anchor);
+  let el = pickEl;
+  if (!el) {
+    el = pickEl = document.createElement('div');
+    el.className = 'pick' + (g ? ' lgpick' : '');
+    el.innerHTML = '<div class="pick-l" role="listbox" data-glass-list></div>';
+    document.body.appendChild(el);
+    if (g) el._lg = g;
+  }
+  el._place = () => {
+    const r = anchor.getBoundingClientRect();
+    el.style.width = r.width + 'px';
+    el.style.left = (scrollX + r.left) + 'px';
+    el.style.top = (scrollY + r.bottom + (g ? 10 : 6)) + 'px';
+  };
+  el._place();
+  let i = 0, h = '<div class="pick-h"><span>最近搜尋</span><button type="button" class="pick-x" data-clr data-glass-item style="--glass-i:0">清除</button></div>';
+  a.forEach(x => { h += '<button data-t="' + esc(x) + '" data-glass-item style="--glass-i:' + (++i) + '">' + CLOCK + '<span class="n">' + esc(x) + '</span></button>'; });
+  const list = el.querySelector('.pick-l');
+  list.innerHTML = h;
+  list.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('mousedown', e => e.preventDefault());
+    btn.onclick = () => {
+      if (btn.hasAttribute('data-clr')) { try { localStorage.removeItem(RQK); } catch (e) {} closePick(); return; }
+      q.value = btn.dataset.t; recentAdd(q.value); closePick(); limit = 100; renderList(); q.blur();
+    };
+  });
+  if (g && !el.hasAttribute('data-open')) g.open(el);
+  else if (!g) el.animate([{opacity: 0, transform: 'translateY(-10px) scale(.96)'}, {opacity: 1, transform: 'none'}],
+    {duration: 320, easing: 'cubic-bezier(.34,1.4,.5,1)'});
+}
+$('q').addEventListener('focus', () => setTimeout(searchRecent, 30));
+$('q').addEventListener('keydown', e => { if (e.key === 'Enter') { recentAdd($('q').value); closePick(); $('q').blur(); } });
+$('q').addEventListener('blur', () => { recentAdd($('q').value); setTimeout(() => { if (document.activeElement !== $('q')) closePick(); }, 150); });
+document.addEventListener('scroll', e => { if (pickEl && !pickEl.contains(e.target) && pickEl._place) pickEl._place(); }, true);
 $('btnMore').onclick = () => { limit += 200; renderList(); };
 function selectedRows() { return rows.filter(r => sel.has(keyOf(r))); }
 function renderSelbar() {
