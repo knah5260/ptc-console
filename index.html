@@ -10,6 +10,7 @@
 /* 選中狀態：主題強調色實心底，確保一眼看得出 */
 body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#00b3dd!important;border-color:#00b3dd!important;color:#03222b!important;font-weight:700}
 body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#0075de!important;border-color:#0075de!important;color:#fff!important;font-weight:700}
+header h1, header .sub{text-align:left}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -119,13 +120,13 @@ body[data-theme="light"] #selbar{color:#fff}
     <div><h1>PTC 簡帳控制台</h1><div class="sub" id="who">尚未登入</div><div class="sub" id="ver"></div></div>
     <div class="sp"></div>
     <select id="sheetSel" class="inp" style="display:none;height:42px"></select>
+    <button id="btnRefresh" class="small" style="display:none">重新整理</button>
+    <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
+    <button id="btnName" class="small" style="display:none">顯示名稱</button>
     <button id="btnSheets" class="small" style="display:none">試算表設定</button>
     <button id="btnTheme" class="small">主題</button>
-    <button id="btnName" class="small" style="display:none">顯示名稱</button>
-    <button id="btnLogout" class="small" style="display:none;color:#ff5a5a">登出</button>
-    <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
-    <button id="btnRefresh" class="small" style="display:none">重新整理</button>
     <button id="btnAuth" class="small pri">Google 登入</button>
+    <button id="btnLogout" class="small" style="display:none;color:#ff5a5a">登出</button>
   </div>
 </header>
 <main>
@@ -173,7 +174,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.4';
+const VERSION = '1.5.5';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
