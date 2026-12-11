@@ -2,7 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>PTC 簡帳控制台</title>
 <meta name="theme-color" content="#0f1011">
 <script src="lg.js?v=2.3.1"></script>
@@ -95,7 +95,7 @@ button:disabled{opacity:.45}
 .chips button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px;font-weight:600}
 .chips button.on{background:var(--acc);border-color:var(--acc);color:#22252c}
 .search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
-.search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:15px;min-width:0}
+.search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:16px;min-width:0}
 .inp{height:46px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px;width:100%;-webkit-appearance:none;appearance:none}
 .chk{width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px}
 #selbar{position:fixed;left:max(12px,calc(50% - 420px));right:max(12px,calc(50% - 420px));bottom:max(12px,env(safe-area-inset-bottom));z-index:30;display:none;border-radius:32px;padding:10px 12px;background:linear-gradient(180deg,rgba(58,63,74,.55),rgba(28,31,38,.62));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10),0 14px 34px rgba(0,0,0,.55)}
@@ -222,7 +222,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.8.0';
+const VERSION = '1.8.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
