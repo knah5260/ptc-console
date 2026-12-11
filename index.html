@@ -18,6 +18,25 @@ header h1, header .sub{text-align:left}
 @keyframes paypop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:scale(1) translateY(0)}}
 .paymenu button{display:flex;width:100%;height:46px;align-items:center;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:15px;border-radius:16px;text-align:left;cursor:pointer}
 .paymenu button:active,.paymenu button:hover{background:rgba(127,127,127,.18)}
+@media(max-width:699px){
+  body{padding:calc(10px + env(safe-area-inset-top)) 12px 120px}
+  header .row{flex-wrap:wrap;gap:8px}
+  header .row>div:first-child{flex:1 1 100%}
+  header .sp{display:none}
+  header h1{font-size:23px}
+  #sheetSel{flex:1 1 100%;width:100%}
+  header button.small{flex:1 1 29%;height:38px;font-size:13px;padding:0 6px;white-space:nowrap}
+  .chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chips button{flex:none}
+  .seg button{font-size:13px;padding:0 4px}
+  .card{padding:14px;border-radius:18px}
+  .acts{flex-wrap:wrap}
+  .acts button{flex:1 1 30%;white-space:nowrap;font-size:13px;padding:0 8px}
+  .stat{flex-wrap:wrap}
+  .big{font-size:32px}
+  .search{height:46px}
+}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -185,7 +204,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.7.2';
+const VERSION = '1.7.3';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
