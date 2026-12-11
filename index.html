@@ -61,6 +61,8 @@ header button.small.pri{background:transparent;color:var(--tx)}
 #sheetBtn{border:0;background:rgba(127,127,127,.14);border-radius:14px;height:52px;font-size:16px;font-weight:600;text-align:left;padding:0 14px;display:flex;align-items:center;gap:10px;width:100%;color:var(--tx)}
 #sheetBtn .chev{margin-left:auto;color:var(--mut)}
 header .who-sep{border-bottom:1px solid var(--line);padding-bottom:14px;margin-bottom:10px}
+#pickbar{position:fixed;left:max(12px,calc(50% - 420px));right:max(12px,calc(50% - 420px));bottom:max(12px,env(safe-area-inset-bottom));z-index:31;border-radius:32px;padding:10px 12px;background:linear-gradient(180deg,rgba(58,63,74,.55),rgba(28,31,38,.62));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 14px 34px rgba(0,0,0,.55);color:#fff}
+#pickbar .row{gap:8px}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -215,6 +217,7 @@ body[data-theme="light"] #selbar{color:#fff}
   <div class="center" id="loading" style="display:none">載入中…</div>
 </main>
 
+<div id="pickbar" style="display:none"></div>
 <div id="selbar">
   <div class="row">
     <b id="selCount"></b>
@@ -230,7 +233,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.9.5';
+const VERSION = '1.10.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -668,6 +671,7 @@ function renderGroups() {
       actions +
       '</div>';
   }).join('');
+  renderPickBar(groups);
   $('list').querySelectorAll('[data-gact]').forEach(b => b.onclick = async () => {
     const g = buildGroups().find(x => x.key === b.dataset.gk);
     if (!g) return;
@@ -707,6 +711,28 @@ function renderGroups() {
       else toast('已保留 ' + picked.length + ' 隻：' + g.item);
     } catch (e) { /* api 已提示 */ }
   });
+}
+function renderPickBar(groups) {
+  const bar = $('pickbar');
+  const chosen = (groups || buildGroups()).map(g => ({g, qty: Math.min(groupQty[g.key] || 0, g.unsold.length)}))
+    .filter(x => x.qty > 0);
+  const total = chosen.reduce((a, x) => a + x.qty, 0);
+  if (!total || viewMode !== 'group') { bar.style.display = 'none'; return; }
+  bar.style.display = 'block';
+  bar.innerHTML = '<div class="row"><b style="flex:1">已選 ' + total + ' 隻（' + chosen.length + ' 個項目）</b>' +
+    '<button class="small" id="pickClear">清除</button>' +
+    '<button class="small pri" id="pickAll">一鍵取件複製</button></div>';
+  $('pickClear').onclick = () => { Object.keys(groupQty).forEach(k => delete groupQty[k]); renderList(); };
+  $('pickAll').onclick = async () => {
+    const picked = chosen.flatMap(x => pickFromGroup(x.g, x.qty));
+    try {
+      const ok = await writeRows(picked, () => ['', '', '', myName()], {mustBeUnsold: true});
+      if (!ok) return;
+      Object.keys(groupQty).forEach(k => delete groupQty[k]);
+      await copyText(picked.map(copyBlock).join('\n\n'), '已取件 ' + picked.length + ' 隻並保留，帳密已複製');
+      renderList();
+    } catch (e) {}
+  };
 }
 function renderList() {
   if (viewMode === 'group') { renderGroups(); return; }
