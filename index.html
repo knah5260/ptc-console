@@ -161,7 +161,10 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
+// 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
+// 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
+const ALLOW_HASHES = [];
 const CLIENT_ID = '853599421618-ht8fbomf0te15scdv98kc2rmunv4j0v6.apps.googleusercontent.com';
 const TABS = ['皮卡丘', '色背神獸/異獸', '雜怪'];
 const DEMO = new URLSearchParams(location.search).has('demo');
@@ -220,7 +223,17 @@ $('btnAuth').onclick = () => {
   if (!tokenClient) { toast('登入元件還在載入，稍等一下再按'); return; }
   tokenClient.requestAccessToken({prompt: me ? '' : 'select_account'});
 };
-function onSignedIn() {
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function onSignedIn() {
+  if (ALLOW_HASHES.length && !ALLOW_HASHES.includes(await sha256(me.email))) {
+    $('who').textContent = me.email;
+    $('setup').style.display = 'none'; $('app').style.display = 'none';
+    toast('這個 Google 帳號沒有使用權限，請聯絡管理員', 8000);
+    return;
+  }
   $('who').textContent = myName() + '（' + me.email + '）';
   $('btnAuth').textContent = '切換帳號';
   $('btnName').style.display = ''; $('btnRefresh').style.display = '';
