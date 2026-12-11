@@ -178,7 +178,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.6.0';
+const VERSION = '1.6.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -860,7 +860,7 @@ function renderStats() {
       '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
       || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
     '<label>依人結帳：搜尋名字，一次填付款方式</label>' +
-    '<input class="inp" id="settleQ" list="peopleList" placeholder="輸入或選擇名字，例如 學霸">' +
+    '<label class="search" style="margin-top:6px"><span>⌕</span><input id="settleQ" list="peopleList" placeholder="搜尋名字，例如 學霸"></label>' +
     '<datalist id="peopleList">' + people.map(([n]) => '<option value="' + esc(n) + '">').join('') + '</datalist>' +
     '<div class="mut" id="settleInfo" style="margin-top:6px"></div>' +
     '<div class="acts"><button class="small pri" id="btnSettlePerson">結帳此人全部未結帳</button>' +
