@@ -170,7 +170,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.4.1';
+const VERSION = '1.4.2';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -432,7 +432,7 @@ function setMode(m) {
   viewMode = m; limit = 100;
   $('modeGroup').classList.toggle('on', m === 'group');
   $('modeAcct').classList.toggle('on', m === 'acct');
-  renderList();
+  renderList(); renderSelbar();
 }
 function render() {
   renderList(); renderMine(); renderStats(); renderSelbar();
@@ -472,7 +472,14 @@ function renderGroups() {
     const qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
     const resNames = [...new Set(g.resOther.map(r => r.buyer))].join('、');
     let actions;
-    if (fStatus === '保留中' || stock === 0) {
+    if (fStatus === '未結帳' || fStatus === '待定價' || fStatus === '已售出') {
+      const inState = g.rows.filter(r => stateOf(r) === fStatus);
+      actions = '<div class="acts">' +
+        '<button class="small" data-gact="copyState" data-gk="' + esc(g.key) + '">複製這 ' + inState.length + ' 筆帳密</button>' +
+        (fStatus === '未結帳' ? '<button class="small pri" data-gact="settle" data-gk="' + esc(g.key) + '">結帳（補付款方式）</button>' : '') +
+        (fStatus === '待定價' ? '<button class="small pri" data-gact="price" data-gk="' + esc(g.key) + '">補價格</button>' : '') +
+        '</div>';
+    } else if (fStatus === '保留中' || stock === 0) {
       if (g.resMine.length) {
         actions = '<div class="acts">' +
           '<button class="small" data-gact="copyMine" data-gk="' + esc(g.key) + '">複製我保留的（' + g.resMine.length + '）</button>' +
@@ -492,7 +499,11 @@ function renderGroups() {
         '<div class="acts">' +
         '<button class="small" data-gact="pick" data-gk="' + esc(g.key) + '">取件複製（自動保留）</button>' +
         '<button class="small" data-gact="reserve" data-gk="' + esc(g.key) + '">保留</button>' +
-        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '">售出</button></div>';
+        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '">售出</button></div>' +
+        (g.resMine.length ? '<div class="acts">' +
+          '<button class="small" data-gact="copyMine" data-gk="' + esc(g.key) + '">複製我保留的（' + g.resMine.length + '）</button>' +
+          '<button class="small" data-gact="unreserveMine" data-gk="' + esc(g.key) + '">取消保留</button>' +
+          '<button class="small pri" data-gact="sellMine" data-gk="' + esc(g.key) + '">售出我保留的</button></div>' : '');
     }
     return '<div class="card' + (stock === 0 && g.resOther.length && !g.resMine.length ? ' locked' : '') + '">' +
       '<div class="ttl">' + esc(g.item || '(無項目名稱)') +
@@ -512,6 +523,15 @@ function renderGroups() {
     let qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
     if (b.dataset.gact === 'plus') { groupQty[g.key] = Math.min(qty + 1, stock); renderList(); return; }
     if (b.dataset.gact === 'minus') { groupQty[g.key] = Math.max(qty - 1, 1); renderList(); return; }
+    if (b.dataset.gact === 'copyState') {
+      const inState = g.rows.filter(r => stateOf(r) === fStatus);
+      await copyText(inState.map(copyBlock).join('\n\n'), '已複製 ' + inState.length + ' 筆帳密');
+      return;
+    }
+    if (b.dataset.gact === 'settle' || b.dataset.gact === 'price') {
+      openEdit(g.rows.filter(r => stateOf(r) === fStatus));
+      return;
+    }
     if (b.dataset.gact === 'copyMine') {
       await copyText(g.resMine.map(copyBlock).join('\n\n'), '已複製我保留的 ' + g.resMine.length + ' 隻帳密');
       return;
@@ -639,7 +659,7 @@ document.addEventListener('scroll', e => { if (pickEl && !pickEl.contains(e.targ
 $('btnMore').onclick = () => { limit += 200; renderList(); };
 function selectedRows() { return rows.filter(r => sel.has(keyOf(r))); }
 function renderSelbar() {
-  $('selbar').style.display = sel.size ? 'block' : 'none';
+  $('selbar').style.display = (sel.size && viewMode === 'acct') ? 'block' : 'none';
   $('selCount').textContent = '已選 ' + sel.size;
 }
 $('btnSelAll').onclick = () => {
@@ -725,9 +745,9 @@ function openEdit(targets) {
     const pick = (v, old) => single ? v : (v === '' ? old : (v === '-' ? '' : v));
     $('mOk').disabled = true; $('mOk').textContent = '寫入中…';
     try {
-      const ok = await writeRows(targets, f => [
-        st === '' ? f.status : (st === '未售出' ? '' : st),
-        pick(price, f.price), pick(pay, f.pay), pick(buyer, f.buyer)]);
+      const ok = await writeRows(targets, f => st === '未售出'
+        ? ['', '', '', '']   // 改回未售出就清掉價格/付款/買家，避免變成假保留
+        : [st === '' ? f.status : st, pick(price, f.price), pick(pay, f.pay), pick(buyer, f.buyer)]);
       if (ok) { closeModal(); toast('已同步到試算表'); } else closeModal();
     } catch (e) { $('mOk').disabled = false; $('mOk').textContent = '儲存到試算表'; }
   };
@@ -807,7 +827,17 @@ function renderMine() {
     section('我保留中的項目', reserved, '目前沒有保留任何項目') +
     section('未結帳（結帳後補填付款方式）', unpaid, '沒有未結帳的') +
     section('已售出但還沒填價格', pending, '沒有待補價格的') +
-    section('我賣出的項目', sold, '還沒有售出紀錄');
+    section('我賣出的項目', sold, '還沒有售出紀錄') +
+    '<div class="card"><div class="acts" style="margin-top:0">' +
+    (reserved.length ? '<button class="small" data-mact="reserved">處理我保留的</button>' : '') +
+    (unpaid.length ? '<button class="small pri" data-mact="settle">結帳未結帳的 ' + unpaid.length + ' 筆</button>' : '') +
+    (pending.length ? '<button class="small pri" data-mact="price">補價格 ' + pending.length + ' 筆</button>' : '') +
+    '</div></div>';
+  $('viewMine').querySelectorAll('[data-mact]').forEach(b => b.onclick = () => {
+    if (b.dataset.mact === 'reserved') { fStatus = '保留中'; renderChips(); switchView('list'); }
+    else if (b.dataset.mact === 'settle') openEdit(unpaid);
+    else if (b.dataset.mact === 'price') openEdit(pending);
+  });
 }
 
 // ---------- 示範模式（?demo=1，假資料，不連試算表） ----------
