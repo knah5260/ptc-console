@@ -174,7 +174,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.5.5';
+const VERSION = '1.5.6';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -497,7 +497,8 @@ function renderChips() {
     el.querySelectorAll('button').forEach(c => c.onclick = () => { set(c.dataset.v); limit = 100; renderChips(); render(); });
   };
   mk($('tabChips'), ['全部'].concat(TABS), fTab, v => fTab = v);
-  mk($('stChips'), ['全部', '未售出', '保留中', '未結帳', '待定價', '已售出'], fStatus, v => fStatus = v);
+  if (!['全部','未售出','保留中'].includes(fStatus)) fStatus = '全部';
+  mk($('stChips'), ['全部', '未售出', '保留中'], fStatus, v => fStatus = v);
 }
 $('modeGroup').onclick = () => setMode('group');
 $('modeAcct').onclick = () => setMode('acct');
@@ -854,7 +855,11 @@ function renderStats() {
       (b.pendN ? ' <span class="badge b-pending">待定價 ' + b.pendN + ' 筆</span>' : '') + '</span>' +
       '<span>' + (b.unpaidN ? b.unpaidN + ' 筆 · <b style="color:var(--amb)">' + money(b.unpaidAmt) + '</b>' : '已結清') + '</span></div>').join('')
       || '<div class="mut" style="margin-top:6px">沒有未結帳紀錄</div>') +
-    '<div class="mut" style="margin-top:8px">結帳後到列表搜尋買家，勾選後用「批次編輯」填付款方式即可結清。</div></div>' +
+    '<div class="acts">' +
+    (totUnpaidN ? '<button class="small pri" data-sact="settle">結帳全部未結帳（' + totUnpaidN + ' 筆）</button>' : '') +
+    (rows.some(r => stateOf(r) === '待定價') ? '<button class="small pri" data-sact="price">補全部待定價</button>' : '') +
+    '</div>' +
+    '<div class="mut" style="margin-top:8px">自己的未結帳和待定價，也可以在「我的」頁處理。</div></div>' +
     '<div class="card"><div class="ttl" style="margin-bottom:6px">庫存與售出</div>' +
     inv.map(x => '<div class="stat"><span>' + esc(x.t) + '</span><span>未售出 <b>' + x.unsold + '</b> / ' + x.total + ' · 已售金額 ' + money(x.amt) + '</span></div>').join('') +
     '</div>' +
@@ -862,6 +867,8 @@ function renderStats() {
     (people.filter(([, b]) => b.soldN).sort((a, b) => b[1].soldAmt - a[1].soldAmt)
       .map(([name, b]) => '<div class="stat"><span>' + esc(name) + '</span><span>' + b.soldN + ' 筆 · ' + money(b.soldAmt) + '</span></div>').join('')
       || '<div class="mut">尚無售出紀錄</div>') + '</div>';
+  $('viewStats').querySelectorAll('[data-sact]').forEach(b => b.onclick = () =>
+    openEdit(rows.filter(r => stateOf(r) === (b.dataset.sact === 'settle' ? '未結帳' : '待定價'))));
 }
 $('tabList').onclick = () => switchView('list');
 $('tabMine').onclick = () => switchView('mine');
