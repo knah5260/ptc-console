@@ -37,6 +37,22 @@ header h1, header .sub{text-align:left}
   .big{font-size:32px}
   .search{height:46px}
 }
+#topbar{display:none}
+#drawerBg{display:none}
+@media(max-width:1023px){
+  #topbar{display:flex;align-items:center;gap:10px;max-width:860px;margin:0 auto 12px;font-size:19px}
+  #btnMenu{width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none}
+  header{position:fixed;top:0;bottom:0;left:0;width:min(320px,84vw);z-index:50;background:#121519;border-right:1px solid var(--line);margin:0;padding:calc(22px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));transform:translateX(-102%);transition:transform .42s cubic-bezier(.32,.72,0,1);overflow-y:auto}
+  header.open{transform:none}
+  header .row{flex-direction:column;align-items:stretch;gap:8px}
+  header .sp{display:none}
+  header button.small{flex:none;width:100%;height:48px;font-size:15px;text-align:left;padding:0 16px}
+  #sheetSel{width:100%;height:48px}
+  #drawerBg{display:block;position:fixed;inset:0;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .42s cubic-bezier(.32,.72,0,1);z-index:49}
+  #drawerBg.show{opacity:1;pointer-events:auto}
+}
+body[data-theme="light"] header{background:#fff}
+@media(min-width:1024px){body[data-theme="light"] header{background:transparent}}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -159,6 +175,8 @@ body[data-theme="light"] #selbar{color:#fff}
     <button id="btnLogout" class="small" style="display:none;color:#ff5a5a">登出</button>
   </div>
 </header>
+<div id="topbar"><button id="btnMenu" aria-label="開啟選單"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><b>PTC 簡帳控制台</b></div>
+<div id="drawerBg"></div>
 <main>
   <div id="setup" class="card" style="display:none">
     <div class="ttl">第一次使用：貼上試算表連結</div>
@@ -204,7 +222,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.7.3';
+const VERSION = '1.8.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -376,6 +394,12 @@ $('btnLogout').onclick = () => {
   $('auth').style.display = '';
   toast('已登出');
 };
+const closeDrawer = () => { document.querySelector('header').classList.remove('open'); $('drawerBg').classList.remove('show'); };
+$('btnMenu').onclick = () => { document.querySelector('header').classList.add('open'); $('drawerBg').classList.add('show'); };
+$('drawerBg').onclick = closeDrawer;
+document.querySelectorAll('header button').forEach(b => {
+  if (b.id !== 'btnAuto') b.addEventListener('click', () => setTimeout(closeDrawer, 60));
+});
 $('btnRefresh').onclick = () => loadAll();
 let autoOn = localStorage.getItem('ptcAuto') !== '0', autoBusy = false, lastHash = '';
 let autoCount = 3;
