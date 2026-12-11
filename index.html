@@ -170,7 +170,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.4.0';
+const VERSION = '1.4.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -451,6 +451,8 @@ function buildGroups() {
   groups.forEach(g => {
     g.unsold = g.rows.filter(r => stateOf(r) === '未售出');
     g.reserved = g.rows.filter(r => stateOf(r) === '保留中');
+    g.resMine = g.reserved.filter(r => r.buyer === myName());
+    g.resOther = g.reserved.filter(r => r.buyer !== myName());
     g.sold = g.rows.filter(r => ['已售出','未結帳','待定價'].includes(stateOf(r)));
   });
   if (fStatus !== '全部') groups = groups.filter(g => g.rows.some(r => stateOf(r) === fStatus));
@@ -468,13 +470,21 @@ function renderGroups() {
   $('list').innerHTML = groups.slice(0, limit).map(g => {
     const stock = g.unsold.length;
     const qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
-    return '<div class="card">' +
-      '<div class="ttl">' + esc(g.item || '(無項目名稱)') +
-      (g.note ? ' <span class="badge b-pending">＋' + esc(g.note) + '</span>' : '') + '</div>' +
-      '<div class="meta">' + esc(g.tab) + ' · 庫存 <b>' + stock + '</b> 隻' +
-      (g.reserved.length ? ' · 保留中 ' + g.reserved.length : '') +
-      (g.sold.length ? ' · 已售出 ' + g.sold.length : '') + '</div>' +
-      (stock ? '<div class="stepper" style="display:flex;align-items:center;gap:10px;margin-top:10px">' +
+    const resNames = [...new Set(g.resOther.map(r => r.buyer))].join('、');
+    let actions;
+    if (fStatus === '保留中' || stock === 0) {
+      if (g.resMine.length) {
+        actions = '<div class="acts">' +
+          '<button class="small" data-gact="copyMine" data-gk="' + esc(g.key) + '">複製我保留的（' + g.resMine.length + '）</button>' +
+          '<button class="small" data-gact="unreserveMine" data-gk="' + esc(g.key) + '">取消保留</button>' +
+          '<button class="small pri" data-gact="sellMine" data-gk="' + esc(g.key) + '">售出我保留的</button></div>';
+      } else if (g.resOther.length) {
+        actions = '<div class="acts"><button class="small" disabled>已被 ' + esc(resNames) + ' 保留，暫時鎖定</button></div>';
+      } else {
+        actions = '<div class="acts"><button class="small" disabled>已售完</button></div>';
+      }
+    } else {
+      actions = '<div class="stepper" style="display:flex;align-items:center;gap:10px;margin-top:10px">' +
         '<span class="mut">取件數量</span>' +
         '<button class="small" data-gact="minus" data-gk="' + esc(g.key) + '"' + (qty <= 1 ? ' disabled' : '') + '>−</button>' +
         '<b style="min-width:52px;text-align:center">' + qty + ' / ' + stock + '</b>' +
@@ -482,9 +492,17 @@ function renderGroups() {
         '<div class="acts">' +
         '<button class="small" data-gact="pick" data-gk="' + esc(g.key) + '">取件複製（自動保留）</button>' +
         '<button class="small" data-gact="reserve" data-gk="' + esc(g.key) + '">保留</button>' +
-        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '">售出</button>' +
-        '</div>'
-      : '<div class="acts"><button class="small" disabled>已售完</button></div>') +
+        '<button class="small pri" data-gact="sell" data-gk="' + esc(g.key) + '">售出</button></div>';
+    }
+    return '<div class="card' + (stock === 0 && g.resOther.length && !g.resMine.length ? ' locked' : '') + '">' +
+      '<div class="ttl">' + esc(g.item || '(無項目名稱)') +
+      (g.note ? ' <span class="badge b-pending">＋' + esc(g.note) + '</span>' : '') +
+      (g.resMine.length ? ' <span class="badge b-reserved">我保留中 ' + g.resMine.length + '</span>' : '') +
+      (g.resOther.length ? ' <span class="badge b-reserved">已被 ' + esc(resNames) + ' 保留 ' + g.resOther.length + '</span>' : '') +
+      '</div>' +
+      '<div class="meta">' + esc(g.tab) + ' · 庫存 <b>' + stock + '</b> 隻' +
+      (g.sold.length ? ' · 已售出 ' + g.sold.length : '') + '</div>' +
+      actions +
       '</div>';
   }).join('');
   $('list').querySelectorAll('[data-gact]').forEach(b => b.onclick = async () => {
@@ -494,6 +512,18 @@ function renderGroups() {
     let qty = Math.min(groupQty[g.key] || 1, Math.max(stock, 1));
     if (b.dataset.gact === 'plus') { groupQty[g.key] = Math.min(qty + 1, stock); renderList(); return; }
     if (b.dataset.gact === 'minus') { groupQty[g.key] = Math.max(qty - 1, 1); renderList(); return; }
+    if (b.dataset.gact === 'copyMine') {
+      await copyText(g.resMine.map(copyBlock).join('\n\n'), '已複製我保留的 ' + g.resMine.length + ' 隻帳密');
+      return;
+    }
+    if (b.dataset.gact === 'sellMine') { openSell(g.resMine); return; }
+    if (b.dataset.gact === 'unreserveMine') {
+      try {
+        const ok = await writeRows(g.resMine, () => ['', '', '', '']);
+        if (ok) toast('已取消保留 ' + g.resMine.length + ' 隻：' + g.item);
+      } catch (e) {}
+      return;
+    }
     const picked = pickFromGroup(g, qty);
     if (!picked.length) { toast('這個項目已經沒有庫存了'); return; }
     if (b.dataset.gact === 'sell') { openSell(picked); return; }
