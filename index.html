@@ -120,6 +120,7 @@ body[data-theme="light"] #selbar{color:#fff}
     <div class="sp"></div>
     <button id="btnTheme" class="small">主題</button>
     <button id="btnName" class="small" style="display:none">顯示名稱</button>
+    <button id="btnAuto" class="small" style="display:none">自動刷新：開</button>
     <button id="btnRefresh" class="small" style="display:none">重新整理</button>
     <button id="btnAuth" class="small pri">Google 登入</button>
   </div>
@@ -168,7 +169,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -261,7 +262,7 @@ async function onSignedIn() {
   }
   $('who').textContent = myName() + '（' + me.email + '）';
   $('btnAuth').textContent = '切換帳號';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = '';
   if (!sheetId) { $('setup').style.display = ''; return; }
   loadAll();
 }
@@ -277,6 +278,35 @@ $('btnSetup').onclick = () => {
   $('setup').style.display = 'none'; loadAll();
 };
 $('btnRefresh').onclick = () => loadAll();
+let autoOn = localStorage.getItem('ptcAuto') !== '0', autoBusy = false, lastHash = '';
+function autoLabel() { $('btnAuto').textContent = '自動刷新：' + (autoOn ? '開（3秒）' : '關'); }
+$('btnAuto').onclick = () => {
+  autoOn = !autoOn;
+  localStorage.setItem('ptcAuto', autoOn ? '1' : '0');
+  autoLabel(); toast(autoOn ? '自動刷新已開啟（每 3 秒）' : '自動刷新已關閉');
+};
+autoLabel();
+setInterval(async () => {
+  if (!autoOn || autoBusy || DEMO || !token || !sheetId || document.hidden) return;
+  if ($('modal').style.display === 'flex') return;      // 編輯中不打擾
+  if (document.activeElement === $('q')) return;        // 搜尋打字中不重畫
+  autoBusy = true;
+  try {
+    const fresh = await fetchTabs();
+    const hash = JSON.stringify(fresh);
+    if (hash !== lastHash) {
+      lastHash = hash;
+      rows = fresh;
+      // 已被別人保留/售出的勾選自動取消，避免誤操作
+      sel.forEach(k => {
+        const r = rows.find(x => keyOf(x) === k);
+        if (!r || (stateOf(r) === '保留中' && r.buyer !== myName())) sel.delete(k);
+      });
+      render();
+    }
+  } catch (e) { /* 背景刷新失敗就等下一輪 */ }
+  autoBusy = false;
+}, 3000);
 
 // ---------- 讀寫試算表 ----------
 async function api(path, opt) {
@@ -317,6 +347,7 @@ async function loadAll() {
   $('loading').style.display = '';
   try {
     rows = await fetchTabs();
+    lastHash = JSON.stringify(rows);
     sel.clear(); limit = 100;
     $('app').style.display = '';
     renderChips(); render();
@@ -681,7 +712,7 @@ if (DEMO) {
   me = {email: 'demo@example.com', name: '銘叡'};
   $('who').textContent = '示範模式（假資料，不會寫入試算表）';
   $('btnAuth').style.display = 'none';
-  $('btnName').style.display = ''; $('btnRefresh').style.display = '';
+  $('btnName').style.display = ''; $('btnRefresh').style.display = ''; $('btnAuto').style.display = '';
   loadAll();
 } else initAuth();
 $('ver').textContent = 'v' + VERSION;
