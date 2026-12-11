@@ -13,6 +13,11 @@ body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.o
 header h1, header .sub{text-align:left}
 .settle-grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:10px}
 @media(max-width:700px){.settle-grid{grid-template-columns:1fr}}
+.paywrap{position:relative}
+.paymenu{position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:60;background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:6px;backdrop-filter:blur(18px);box-shadow:0 18px 44px rgba(0,0,0,.35);transform-origin:top center;animation:paypop .22s cubic-bezier(.2,1.4,.4,1)}
+@keyframes paypop{from{opacity:0;transform:scale(.92) translateY(-6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.paymenu button{display:flex;width:100%;height:46px;align-items:center;padding:0 16px;border:0;background:transparent;color:var(--tx);font-size:15px;border-radius:16px;text-align:left;cursor:pointer}
+.paymenu button:active,.paymenu button:hover{background:rgba(127,127,127,.18)}
 </style>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <style>
@@ -180,7 +185,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.7.0';
+const VERSION = '1.7.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -769,6 +774,28 @@ async function reserveRow(r, on) {
     if (ok) toast(on ? '已保留：' + r.item + '（其他人暫時不能複製或售出）' : '已取消保留：' + r.item);
   } catch (e) { /* api 已提示 */ }
 }
+function attachPayPicker(input) {
+  if (!input || input.dataset.paypick) return;
+  input.dataset.paypick = '1';
+  const wrap = input.closest('.paywrap');
+  const open = () => {
+    close();
+    const menu = document.createElement('div');
+    menu.className = 'paymenu';
+    menu.innerHTML = ['LINE', '8591', '中信', '自填'].map(v =>
+      '<button type="button" data-pay="' + v + '">' + v + '</button>').join('');
+    wrap.appendChild(menu);
+    menu.querySelectorAll('[data-pay]').forEach(b => b.onclick = () => {
+      if (b.dataset.pay === '自填') { input.value = ''; input.focus(); }
+      else input.value = b.dataset.pay;
+      close();
+    });
+  };
+  const close = () => { const m = wrap.querySelector('.paymenu'); if (m) m.remove(); };
+  input.addEventListener('focus', open);
+  input.addEventListener('click', open);
+  input.addEventListener('blur', () => setTimeout(close, 180));
+}
 function openSell(targets) {
   const unsold = targets.filter(r => stateOf(r) === '未售出' || (stateOf(r) === '保留中' && r.buyer === myName()));
   if (!unsold.length) { toast('選取的項目都已經售出了'); return; }
@@ -782,9 +809,10 @@ function openSell(targets) {
     '<label>買家（依你的 Google 帳號自動帶入）</label>' +
     '<input class="inp" id="mBuyer" value="' + esc(myName()) + '">' +
     '<label>付款方式（留空 = 未結帳，之後再補）</label>' +
-    '<input class="inp" id="mPay" placeholder="例如 8591 / LINE / 街口，留空未結帳">' +
+     '<div class="paywrap"><label class="search" style="margin:0"><span>⌕</span><input id="mPay" placeholder="點選付款方式，留空未結帳"></label></div>' +
     '<div class="acts"><button class="small" id="mCancel">取消</button><button class="primary" id="mOk">確認售出並複製帳密</button></div>');
   $('mCancel').onclick = closeModal;
+  attachPayPicker($('mPay'));
   $('mPrice').focus();
   $('mPrice').oninput = () => {
     const p = num($('mPrice').value);
@@ -817,8 +845,9 @@ function openEdit(targets) {
     '</select>' +
     '<label>價格</label><input class="inp" id="ePrice" type="number" inputmode="numeric" value="' + (single ? esc(r.price) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
     '<label>買家</label><input class="inp" id="eBuyer" value="' + (single ? esc(r.buyer) : '') + '" placeholder="' + (single ? '' : '不變更') + '">' +
-    '<label>付款方式（填了代表已結帳）</label><input class="inp" id="ePay" value="' + (single ? esc(r.pay) : '') + '" placeholder="' + (single ? '留空 = 未結帳' : '不變更') + '">' +
+     '<label>付款方式（填了代表已結帳）</label><div class="paywrap"><label class="search" style="margin:0"><span>⌕</span><input id="ePay" value="' + (single ? esc(r.pay) : '') + '" placeholder="' + (single ? '點選付款方式，留空 = 未結帳' : '點選付款方式，不變更') + '"></label></div>' +
     '<div class="acts"><button class="small" id="mCancel">取消</button><button class="primary" id="mOk">儲存到試算表</button></div>');
+  attachPayPicker($('ePay'));
   $('mCancel').onclick = closeModal;
   $('mOk').onclick = async () => {
     const st = $('eStatus').value, price = $('ePrice').value.trim(),
@@ -888,9 +917,10 @@ function renderStats() {
         ' <span class="mut">' + esc(r.tab) + ' · 帳號 ' + esc(r.acc) + '</span></span>' +
         '<span>' + money(num(r.price)) + '</span></label>').join('') +
       '</div><div><div class="mut">勾選總額</div><div class="big" id="settleTotal"></div>' +
-      '<label>付款方式</label><input class="inp" id="settlePay" placeholder="例如 現金 / 匯款 / LINE Pay">' +
+       '<label>付款方式</label><div class="paywrap"><label class="search" style="margin:0"><span>⌕</span><input id="settlePay" placeholder="點選付款方式"></label></div>' +
       '<div class="acts"><button class="small" id="btnSettleAll">全部勾選</button>' +
       '<button class="small pri" id="btnSettleGo">結帳勾選的</button></div></div></div>';
+    attachPayPicker($('settlePay'));
     const upd = () => {
       const picked = rs.filter(r => panel.querySelector('.settleChk[value="' + CSS.escape(keyOf(r)) + '"]').checked);
       $('settleTotal').textContent = money(picked.reduce((a, r) => a + num(r.price), 0)) + '（' + picked.length + ' 筆）';
