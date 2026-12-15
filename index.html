@@ -113,7 +113,7 @@ button:disabled{opacity:.45}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .chips button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px;font-weight:600}
 .chips button.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
-.search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
+.search input{min-width:0;flex:1}.search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
 .search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:16px;min-width:0}
 .inp{height:46px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px;width:100%;-webkit-appearance:none;appearance:none}
 .chk{width:24px;height:24px;accent-color:var(--tx);flex:none;margin-top:2px}
@@ -211,7 +211,7 @@ body[data-theme="light"] #selbar{color:#fff}
       <button id="tabStats">統計 / 未結帳</button>
     </div>
     <div id="viewList">
-      <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目 / 帳號 / 密碼 / 買家（& 交集、, 聯集）"></label>
+      <label class="search"><span>⌕</span><input id="q" placeholder="搜尋項目／帳號／買家"></label>
       <div class="seg" style="max-width:320px"><button id="modeGroup" class="on">依項目分組</button><button id="modeAcct">依帳號列表</button></div>
       <div class="chips" id="tabChips"></div>
       <div class="chips" id="stChips"></div>
@@ -242,7 +242,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.5';
+const VERSION = '1.11.6';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
