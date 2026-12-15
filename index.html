@@ -247,7 +247,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.8';
+const VERSION = '1.11.9';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -453,7 +453,7 @@ Object.entries(DRAWER_ICONS).forEach(([id, path]) => {
   const b = $(id);
   if (b) b.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg><span>' + b.innerHTML + '</span>';
 });
-const closeDrawer = () => { document.querySelector('header').classList.remove('open'); $('drawerBg').classList.remove('show'); };
+const closeDrawer = () => { document.querySelector('header').classList.remove('open'); $('drawerBg').classList.remove('show'); if (typeof closePick === 'function') closePick(); };
 $('btnMenu').onclick = () => { document.querySelector('header').classList.add('open'); $('drawerBg').classList.add('show'); };
 $('drawerBg').onclick = closeDrawer;
 document.querySelectorAll('header button').forEach(b => {
@@ -841,7 +841,11 @@ const CLOCK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" strok
 function recentGet() { try { return JSON.parse(localStorage.getItem(RQK) || '[]'); } catch (e) { return []; } }
 function recentAdd(v) { v = String(v || '').trim(); if (!v) return; const a = recentGet().filter(x => x !== v); a.unshift(v); try { localStorage.setItem(RQK, JSON.stringify(a.slice(0, 8))); } catch (e) {} }
 let pickEl = null;
-function closePick() { if (!pickEl) return; const el = pickEl; pickEl = null; if (el._lg) el._lg.close(); else el.remove(); }
+function closePick() {
+  if (!pickEl) return; const el = pickEl; pickEl = null;
+  if (el._lg) { const g = el._lg; g.close().then(() => { try { g.destroy(); } catch (e) {} const a = $('q').closest('label.search'); if (a && a._lgp === g) a._lgp = null; }); }
+  else el.remove();
+}
 function searchGlassOf(anchor) {
   if (!(window.LG && LG.ok) || !anchor) return null;
   if (!anchor._lgp || !anchor._lgp.alive()) anchor._lgp = LG.popup(anchor);
