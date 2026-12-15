@@ -233,7 +233,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.0';
+const VERSION = '1.11.1';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -292,10 +292,11 @@ function initAuth() {
         client_id: CLIENT_ID,
         scope: 'https://www.googleapis.com/auth/spreadsheets openid email profile',
         callback: async resp => {
-          if (resp.error) { if (!silentTry) toast('登入失敗：' + resp.error, 5000); silentTry = false; return; }
+          if (resp.error) { if (!silentTry) toast('登入失敗：' + resp.error, 5000); else showResume(); silentTry = false; return; }
           silentTry = false;
           token = resp.access_token;
           try { localStorage.setItem('ptcTok', JSON.stringify({t: token, exp: Date.now() + (resp.expires_in || 3600) * 1000 - 60000})); } catch (e) {}
+          scheduleRenew((resp.expires_in || 3600) * 1000);
           try {
             const u = await (await fetch('https://openidconnect.googleapis.com/v1/userinfo', {headers: {Authorization: 'Bearer ' + token}})).json();
             me = {email: (u.email || '').toLowerCase(), name: u.name || u.given_name || ''};
@@ -303,22 +304,40 @@ function initAuth() {
             onSignedIn();
           } catch (e) { toast('讀取帳號資訊失敗，請再試一次', 5000); }
         },
-        error_callback: e => { if (!silentTry) toast('登入視窗被關閉或被封鎖，請再試一次', 5000); silentTry = false; }
+        error_callback: e => { if (!silentTry) toast('登入視窗被關閉或被封鎖，請再試一次', 5000); else showResume(); silentTry = false; }
       });
       restoreSession();
     }
   }, 200);
 }
-let silentTry = false;
+let silentTry = false, renewTimer = null;
+function scheduleRenew(ms) {
+  clearTimeout(renewTimer);
+  renewTimer = setTimeout(() => {
+    if (me && me.email && tokenClient && !localStorage.getItem('ptcLoggedOut')) {
+      silentTry = true;
+      tokenClient.requestAccessToken({prompt: '', login_hint: me.email});
+    }
+  }, Math.max(ms - 5 * 60 * 1000, 30000));
+}
+function showResume() {
+  let savedMe = null;
+  try { savedMe = JSON.parse(localStorage.getItem('ptcMe') || 'null'); } catch (e) {}
+  if (!savedMe || localStorage.getItem('ptcLoggedOut')) return;
+  const sp = $('btnAuth').querySelector('span');
+  if (sp) sp.textContent = '繼續使用（' + (savedMe.name || savedMe.email) + '）';
+  $('who').textContent = savedMe.email;
+}
 function restoreSession() {
   if (localStorage.getItem('ptcLoggedOut')) return;
   let tok = null, savedMe = null;
   try { tok = JSON.parse(localStorage.getItem('ptcTok') || 'null'); } catch (e) {}
   try { savedMe = JSON.parse(localStorage.getItem('ptcMe') || 'null'); } catch (e) {}
   if (tok && tok.t && tok.exp > Date.now() && savedMe) {
-    token = tok.t; me = savedMe; onSignedIn(); return;
+    token = tok.t; me = savedMe; scheduleRenew(tok.exp - Date.now() + 60000); onSignedIn(); return;
   }
   if (savedMe && savedMe.email && tokenClient) {
+    showResume();
     silentTry = true;
     tokenClient.requestAccessToken({prompt: '', login_hint: savedMe.email});
   }
@@ -472,7 +491,7 @@ async function api(path, opt, sid) {
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    if (r.status === 401) { token = null; try { localStorage.removeItem('ptcTok'); } catch (e) {} toast('登入已過期，請重新登入', 5000); }
+    if (r.status === 401) { token = null; try { localStorage.removeItem('ptcTok'); } catch (e) {} if (me && me.email && tokenClient) { silentTry = true; tokenClient.requestAccessToken({prompt: '', login_hint: me.email}); } else toast('登入已過期，請重新登入', 5000); }
     else if (r.status === 403) toast('這個 Google 帳號沒有試算表權限，請確認已共用編輯權限給你', 6000);
     else toast('Google 回傳錯誤：' + ((j.error && j.error.message) || r.status), 6000);
     throw new Error('api ' + r.status);
