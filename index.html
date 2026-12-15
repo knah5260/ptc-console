@@ -8,8 +8,8 @@
 <script src="lg.js?v=2.3.1"></script>
 <style>
 /* 選中狀態：主題強調色實心底，確保一眼看得出 */
-body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#00b3dd!important;border-color:#00b3dd!important;color:#03222b!important;font-weight:700}
-body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#0075de!important;border-color:#0075de!important;color:#fff!important;font-weight:700}
+body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#f5f5f7!important;border-color:#f5f5f7!important;color:#0f1011!important;font-weight:700}
+body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#191919!important;border-color:#191919!important;color:#fff!important;font-weight:700}
 header h1, header .sub{text-align:left}
 .settle-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;margin-top:14px}.settle-side{display:flex;flex-direction:column;gap:10px}.settle-side .big{font-size:30px;line-height:1.15}
 @media(max-width:700px){.settle-grid{grid-template-columns:1fr}}
@@ -233,7 +233,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.2';
+const VERSION = '1.11.3';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
