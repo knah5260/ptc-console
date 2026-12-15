@@ -9,6 +9,11 @@
 <style>
 /* 選中狀態：主題強調色實心底，確保一眼看得出 */
 header h1, header .sub{text-align:left}
+/* 鎖定水平方向，捲動不亂晃 */
+html,body{overflow-x:hidden;overscroll-behavior-x:none;max-width:100%}
+.seg{grid-auto-columns:minmax(0,1fr)}
+.chips{max-width:100%}
+.card,.acts{min-width:0}
 /* 液態玻璃導航列式膠囊 */
 .seg{border-radius:999px!important;padding:5px!important;background:linear-gradient(180deg,rgba(58,63,74,.50),rgba(28,31,38,.58))!important;-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.20),inset 0 0 0 1px rgba(255,255,255,.08),0 10px 26px rgba(0,0,0,.45)}
 .seg button{border-radius:999px!important;height:44px;color:rgba(255,255,255,.72)!important;transition:background .25s,color .25s}
@@ -242,7 +247,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.6';
+const VERSION = '1.11.7';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
