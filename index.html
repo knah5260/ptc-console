@@ -11,6 +11,10 @@
 body[data-theme="gallery"] .chips button.on,body[data-theme="gallery"] .seg button.on{background:#f5f5f7!important;border-color:#f5f5f7!important;color:#0f1011!important;font-weight:700}
 body[data-theme="light"] .chips button.on,body[data-theme="light"] .seg button.on{background:#191919!important;border-color:#191919!important;color:#fff!important;font-weight:700}
 header h1, header .sub{text-align:left}
+/* 導航列式全圓角膠囊 */
+.seg{border-radius:999px!important;padding:5px!important}
+.seg button{border-radius:999px!important;height:42px}
+.chips button{border-radius:999px!important;height:38px;padding:0 18px}
 .settle-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:22px;margin-top:14px}.settle-side{display:flex;flex-direction:column;gap:10px}.settle-side .big{font-size:30px;line-height:1.15}
 @media(max-width:700px){.settle-grid{grid-template-columns:1fr}}
 .paywrap{position:relative}
@@ -233,7 +237,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.3';
+const VERSION = '1.11.4';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
