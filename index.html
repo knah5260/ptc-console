@@ -233,7 +233,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.10.0';
+const VERSION = '1.11.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -712,6 +712,7 @@ function renderGroups() {
     } catch (e) { /* api 已提示 */ }
   });
 }
+let pickPrice = '';
 function renderPickBar(groups) {
   const bar = $('pickbar');
   const chosen = (groups || buildGroups()).map(g => ({g, qty: Math.min(groupQty[g.key] || 0, g.unsold.length)}))
@@ -721,7 +722,26 @@ function renderPickBar(groups) {
   bar.style.display = 'block';
   bar.innerHTML = '<div class="row"><b style="flex:1">已選 ' + total + ' 隻（' + chosen.length + ' 個項目）</b>' +
     '<button class="small" id="pickClear">清除</button>' +
-    '<button class="small pri" id="pickAll">一鍵取件複製</button></div>';
+    '<button class="small pri" id="pickAll">一鍵取件複製</button></div>' +
+    '<div class="row" style="margin-top:8px"><input id="pickPrice" inputmode="numeric" placeholder="單價（每隻）" value="' + esc(pickPrice) + '" style="flex:1;min-width:0;font-size:16px;padding:8px 12px;border-radius:20px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.12);color:#fff">' +
+    '<span id="pickTotal" style="white-space:nowrap"></span>' +
+    '<button class="small pri" id="pickSell">一鍵售出複製</button></div>';
+  const updTotal = () => { const p = parseFloat(pickPrice); $('pickTotal').textContent = isNaN(p) ? '' : '共 $' + (p * total); };
+  $('pickPrice').oninput = e => { pickPrice = e.target.value.trim(); updTotal(); };
+  updTotal();
+  $('pickSell').onclick = async () => {
+    const picked = chosen.flatMap(x => pickFromGroup(x.g, x.qty));
+    try {
+      const ok = await writeRows(picked, () => ['售出', pickPrice, '', myName()], {mustBeUnsold: true});
+      if (!ok) return;
+      Object.keys(groupQty).forEach(k => delete groupQty[k]);
+      const p = parseFloat(pickPrice);
+      await copyText(picked.map(copyBlock).join('\n\n'),
+        '已售出 ' + picked.length + ' 隻' + (isNaN(p) ? '（未填價，列入待定價）' : '，共 $' + (p * picked.length)) + '，帳密已複製');
+      pickPrice = '';
+      renderList();
+    } catch (e) {}
+  };
   $('pickClear').onclick = () => { Object.keys(groupQty).forEach(k => delete groupQty[k]); renderList(); };
   $('pickAll').onclick = async () => {
     const picked = chosen.flatMap(x => pickFromGroup(x.g, x.qty));
