@@ -56,8 +56,8 @@ body[data-theme="light"] .chips button.on{background:rgba(0,0,0,.85)!important;c
 @media(max-width:1023px){
   #topbar{display:flex;align-items:center;gap:10px;max-width:860px;margin:0 auto 12px;font-size:19px}
   #btnMenu{width:44px;height:44px;border-radius:50%;border:1px solid var(--bd);background:var(--card);color:var(--tx);display:flex;align-items:center;justify-content:center;flex:none}
-  header{position:fixed;top:0;bottom:0;left:0;width:min(320px,84vw);z-index:50;background:#121519;border-right:1px solid var(--line);margin:0;padding:calc(22px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));transform:translateX(-102%);transition:transform .42s cubic-bezier(.32,.72,0,1);overflow-y:auto}
-  header.open{transform:none}
+  header{position:fixed;top:0;bottom:0;left:0;width:min(320px,84vw);z-index:50;background:#121519;border-right:1px solid var(--line);margin:0;padding:calc(22px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom));transform:translateX(-110%);visibility:hidden;transition:transform .42s cubic-bezier(.32,.72,0,1),visibility 0s .42s;overflow-y:auto}
+  header.open{transform:none;visibility:visible;transition:transform .42s cubic-bezier(.32,.72,0,1)}
   header .row{flex-direction:column;align-items:stretch;gap:8px}
   header .sp{display:none}
   header button.small{flex:none;width:100%;height:48px;font-size:15px;text-align:left;padding:0 16px}
@@ -247,7 +247,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.7';
+const VERSION = '1.11.8';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
