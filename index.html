@@ -79,7 +79,7 @@ h1{font-size:27px;margin:0;font-weight:700;letter-spacing:-.02em}
 .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sp{flex:1}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:22px;padding:16px;margin-bottom:12px}
-.card.sel{outline:2px solid var(--acc);outline-offset:-2px}
+.card.sel{outline:2px solid var(--tx);outline-offset:-2px}
 .ttl{font-size:16px;font-weight:700;line-height:1.4}
 .note{color:var(--mut);font-size:13px;margin-top:2px}
 .meta{color:var(--dim);font-size:13px;margin-top:4px;line-height:1.55;word-break:break-all}
@@ -94,20 +94,20 @@ body[data-theme="light"] .b-reserved{background:rgba(230,120,20,.25)}
 .price{font-weight:700}
 .acts{display:flex;gap:8px;margin-top:12px}
 .acts button{flex:1}
-.primary{height:50px;border:0;border-radius:999px;background:var(--acc);color:#22252c;font-size:16px;font-weight:700;padding:0 20px}
+.primary{height:50px;border:0;border-radius:999px;background:var(--tx);color:var(--bg);font-size:16px;font-weight:700;padding:0 20px}
 .small{height:40px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:14px;font-weight:600;padding:0 14px}
-.small.pri{background:var(--acc);border-color:var(--acc);color:#22252c}
+.small.pri{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
 button:disabled{opacity:.45}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:var(--card);border-radius:999px;padding:4px;margin-bottom:12px}
 .seg button{height:38px;border:0;border-radius:999px;background:transparent;color:var(--mut);font-size:14px;font-weight:600;white-space:nowrap}
-.seg button.on{background:var(--acc);color:#22252c}
+.seg button.on{background:var(--tx);color:var(--bg);font-weight:700}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
 .chips button{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:13px;font-weight:600}
-.chips button.on{background:var(--acc);border-color:var(--acc);color:#22252c}
+.chips button.on{background:var(--tx);border-color:var(--tx);color:var(--bg);font-weight:700}
 .search{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:999px;background:var(--card);border:1px solid var(--bd);margin-bottom:10px}
 .search input{flex:1;border:0;background:transparent;outline:0;color:var(--tx);font-size:16px;min-width:0}
 .inp{height:46px;border-radius:14px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px;width:100%;-webkit-appearance:none;appearance:none}
-.chk{width:24px;height:24px;accent-color:var(--acc);flex:none;margin-top:2px}
+.chk{width:24px;height:24px;accent-color:var(--tx);flex:none;margin-top:2px}
 #selbar{position:fixed;left:max(12px,calc(50% - 420px));right:max(12px,calc(50% - 420px));bottom:max(12px,env(safe-area-inset-bottom));z-index:30;display:none;border-radius:32px;padding:10px 12px;background:linear-gradient(180deg,rgba(58,63,74,.55),rgba(28,31,38,.62));-webkit-backdrop-filter:blur(22px) saturate(180%);backdrop-filter:blur(22px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 0 0 1px rgba(255,255,255,.10),0 14px 34px rgba(0,0,0,.55)}
 #selbar .row{gap:8px}
 #selbar button{flex:1}
@@ -159,7 +159,7 @@ body[data-theme="light"] #selbar{color:#fff}
 .pick.lgpick{background:transparent;border-color:transparent;box-shadow:none;max-width:none;border-radius:22px;padding:6px}
 .pick.lgpick button{border-radius:16px}
 .pick-h{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 2px;font-size:12px;color:var(--mut)}
-.pick .pick-x{height:28px;padding:0 8px;font-size:12px;color:var(--acc);flex:none;border:0;background:transparent}
+.pick .pick-x{height:28px;padding:0 8px;font-size:12px;color:var(--tx);flex:none;border:0;background:transparent}
 .pick button{display:flex;align-items:center;gap:10px;height:44px;border:0;background:transparent;color:var(--tx);font-size:15px;padding:0 10px;border-radius:12px;text-align:left}
 .pick button:active{background:rgba(127,127,127,.18)}
 .pick .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -233,7 +233,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.1';
+const VERSION = '1.11.2';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
