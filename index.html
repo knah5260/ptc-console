@@ -250,7 +250,7 @@ body[data-theme="light"] #selbar{color:#fff}
 
 <script>
 'use strict';
-const VERSION = '1.11.11';
+const VERSION = '1.12.0';
 // 權限白名單：允許使用的 Google 帳號 email 的 SHA-256（不放明文，避免公開 repo 曝光 email）
 // 空陣列 = 不限制（仍需試算表編輯權限）；填入後只有名單內帳號能用
 const ALLOW_HASHES = [];
@@ -1147,6 +1147,7 @@ function switchView(v) {
   if (v === 'mine') renderMine();
   if (v === 'stats') renderStats();
 }
+let mineSel = new Set(), minePrice = '';
 function renderMine() {
   const name = myName();
   const mine = rows.filter(r => r.buyer === name);
@@ -1170,7 +1171,19 @@ function renderMine() {
     '<div class="stat"><span>已售出但還沒填價格</span><b>' + pending.length + ' 筆</b></div>' +
     '<div class="stat"><span>累計售出</span><b>' + sold.length + ' 筆 · ' + money(soldAmt) + '</b></div>' +
     '<div class="mut" style="margin-top:8px">名字對不上？點上方「顯示名稱」改成跟試算表買家欄一樣的名字，這裡就會正確統計。</div></div>' +
-    section('我保留中的項目', reserved, '目前沒有保留任何項目') +
+    '<div class="card"><div class="ttl" style="margin-bottom:6px">我保留中的項目（' + reserved.length + '）</div>' +
+    (reserved.length ?
+      reserved.map(r => '<div class="stat" data-mine="' + esc(keyOf(r)) + '" style="cursor:pointer;align-items:center">' +
+        '<label style="display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer" data-mchk-wrap="' + esc(keyOf(r)) + '">' +
+        '<input type="checkbox" class="chk" data-mchk="' + esc(keyOf(r)) + '"' + (mineSel.has(keyOf(r)) ? ' checked' : '') + '>' +
+        '<span>' + esc(r.item) + (r.note ? ' <span class="badge b-pending">＋' + esc(r.note) + '</span>' : '') +
+        ' <span class="mut">' + esc(r.tab) + '</span></span></label><span>›</span></div>').join('') +
+      '<div class="row" style="margin-top:12px;gap:8px;flex-wrap:wrap">' +
+      '<button class="small" id="mineSelAll">' + (reserved.every(r => mineSel.has(keyOf(r))) ? '取消全選' : '全選') + '</button>' +
+      '<input id="minePrice" inputmode="numeric" placeholder="單價（每隻）" value="' + esc(minePrice) + '" style="flex:1;min-width:110px;height:40px;border-radius:999px;border:1px solid var(--bd);background:var(--card2);color:var(--tx);font-size:16px;padding:0 14px">' +
+      '<span id="mineTotal" style="white-space:nowrap"></span>' +
+      '<button class="small pri" id="mineSell"' + (mineSel.size ? '' : ' disabled') + '>批量售出所選</button></div>'
+      : '<div class="mut">目前沒有保留任何項目</div>') + '</div>' +
     section('未結帳（結帳後補填付款方式）', unpaid, '沒有未結帳的') +
     section('已售出但還沒填價格', pending, '沒有待補價格的') +
     section('我賣出的項目', sold, '還沒有售出紀錄') +
@@ -1199,6 +1212,37 @@ function renderMine() {
     $('mCopy').onclick = () => copyText(copyBlock(r), '已複製帳密');
     $('mEdit').onclick = () => openEdit([r]);
   });
+  const updMineTotal = () => {
+    const el = $('mineTotal'); if (!el) return;
+    const p = parseFloat(minePrice), n = reserved.filter(r => mineSel.has(keyOf(r))).length;
+    el.textContent = n ? ('已選 ' + n + ' 筆' + (isNaN(p) ? '' : ' · 共 $' + (p * n))) : '';
+  };
+  updMineTotal();
+  $('viewMine').querySelectorAll('[data-mchk]').forEach(c => {
+    c.onclick = e => e.stopPropagation();
+    c.onchange = () => { c.checked ? mineSel.add(c.dataset.mchk) : mineSel.delete(c.dataset.mchk); renderMine(); };
+  });
+  $('viewMine').querySelectorAll('[data-mchk-wrap]').forEach(w => w.onclick = e => e.stopPropagation());
+  if ($('mineSelAll')) $('mineSelAll').onclick = () => {
+    if (reserved.every(r => mineSel.has(keyOf(r)))) reserved.forEach(r => mineSel.delete(keyOf(r)));
+    else reserved.forEach(r => mineSel.add(keyOf(r)));
+    renderMine();
+  };
+  if ($('minePrice')) $('minePrice').oninput = e => { minePrice = e.target.value.trim(); updMineTotal(); };
+  if ($('mineSell')) $('mineSell').onclick = async () => {
+    const targets = reserved.filter(r => mineSel.has(keyOf(r)));
+    if (!targets.length) return;
+    try {
+      const ok = await writeRows(targets, () => ['售出', minePrice, '', myName()]);
+      if (!ok) return;
+      targets.forEach(r => mineSel.delete(keyOf(r)));
+      const p = parseFloat(minePrice);
+      await copyText(targets.map(copyBlock).join('\n\n'),
+        '已售出 ' + targets.length + ' 筆' + (isNaN(p) ? '（未填價，列入待定價）' : '，共 $' + (p * targets.length)) + '，帳密已複製');
+      minePrice = '';
+      render();
+    } catch (e) {}
+  };
   $('viewMine').querySelectorAll('[data-mact]').forEach(b => b.onclick = () => {
     if (b.dataset.mact === 'reserved') { fStatus = '保留中'; renderChips(); switchView('list'); }
     else if (b.dataset.mact === 'settle') openEdit(unpaid);
